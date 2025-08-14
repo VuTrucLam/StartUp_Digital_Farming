@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart'; // Thêm để lưu thông tin đăng nhập
 import 'register.dart';
 
 class LoginPage extends StatefulWidget {
@@ -28,7 +29,7 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => _isLoading = true);
 
     try {
-      var host = kIsWeb ? 'localhost' : '192.168.1.4'; // Điều chỉnh thành '10.0.2.2' nếu dùng Emulator
+      var host = kIsWeb ? 'localhost' : '192.168.1.4'; // Thay '192.168.1.4' bằng '10.0.2.2' nếu dùng Emulator
       var url = Uri.parse('http://$host:5000/login');
       print("Sending username: '$username'"); // Log dữ liệu gửi
       print("Sending password: '$password'");
@@ -49,10 +50,14 @@ class _LoginPageState extends State<LoginPage> {
       var data = json.decode(response.body);
 
       if (response.statusCode == 200 && data['message'] == 'Đăng nhập thành công') {
+        // Lưu thông tin đăng nhập vào SharedPreferences
+        SharedPreferences prefs = await SharedPreferences.getInstance();
+        await prefs.setString('username', username);
+        await prefs.setString('user_id', data['user_id']);
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Đăng nhập thành công')),
         );
-        // Đảm bảo route '/home' tồn tại trong main.dart
         Navigator.pushReplacementNamed(context, '/home');
       } else if (data.containsKey('error')) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -60,7 +65,7 @@ class _LoginPageState extends State<LoginPage> {
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi: ${response.statusCode}')),
+          SnackBar(content: Text('Lỗi: ${response.statusCode} - ${data.toString()}')),
         );
       }
     } catch (e) {
