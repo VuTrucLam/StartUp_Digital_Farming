@@ -1,0 +1,193 @@
+import 'package:flutter/material.dart';
+
+class ChatAIPage extends StatefulWidget {
+  const ChatAIPage({super.key});
+
+  @override
+  State<ChatAIPage> createState() => _ChatAIPageState();
+}
+
+class _ChatAIPageState extends State<ChatAIPage> {
+  final TextEditingController _controller = TextEditingController();
+  final List<Map<String, String>> messages = [
+    {
+      "sender": "ai",
+      "text":
+          "Xin chào! Tôi là trợ lý AI chuyên tư vấn cà phê. Bạn cần hỗ trợ gì hôm nay?"
+    },
+  ];
+
+  void sendMessage(String text) {
+    if (text.trim().isEmpty) return;
+    setState(() {
+      messages.add({"sender": "user", "text": text});
+    });
+    _controller.clear();
+  }
+
+  Widget buildMessage(String sender, String text) {
+    bool isAI = sender == "ai";
+    return Align(
+      alignment: isAI ? Alignment.centerLeft : Alignment.centerRight,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: isAI ? Colors.white : Colors.blue[100],
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(text, style: const TextStyle(fontSize: 14)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.grey[100],
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Header
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: const BoxDecoration(
+                color: Colors.blue,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.support_agent, color: Colors.white),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        "Trợ Lý AI Cà Phê",
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                            fontSize: 16),
+                      ),
+                      Row(
+                        children: [
+                          const Text(
+                            "Chuyên gia tư vấn 24/7",
+                            style: TextStyle(color: Colors.white70, fontSize: 12),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                                color: Colors.green,
+                                borderRadius: BorderRadius.circular(50)),
+                          ),
+                        ],
+                      ),
+                    ],
+                  )
+                ],
+              ),
+            ),
+
+            // Nội dung chat
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: messages.length,
+                itemBuilder: (context, index) {
+                  return buildMessage(
+                    messages[index]["sender"]!,
+                    messages[index]["text"]!,
+                  );
+                },
+              ),
+            ),
+
+            // Thanh nhập + gợi ý
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border(
+                  top: BorderSide(color: Colors.grey[300]!),
+                ),
+              ),
+              child: Column(
+                children: [
+                  // Thanh nhập tin nhắn
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _controller,
+                          decoration: const InputDecoration(
+                            hintText: "Hỏi về chăm sóc cà phê...",
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.all(Radius.circular(30)),
+                              borderSide: BorderSide.none,
+                            ),
+                            filled: true,
+                            fillColor: Color(0xFFF3F3F3),
+                            contentPadding: EdgeInsets.symmetric(horizontal: 16),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      GestureDetector(
+                        onTap: () => sendMessage(_controller.text),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: const BoxDecoration(
+                            color: Colors.blue,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.send, color: Colors.white, size: 20),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+
+                  // Nút gợi ý
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      _quickButton("Bệnh cây"),
+                      _quickButton("Tưới nước"),
+                      _quickButton("Bón phân"),
+                      _quickButton("Chọn giống"),
+                      _quickButton("Thời điểm hạ"),
+                    ],
+                  )
+                ],
+              ),
+            )
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _quickButton(String text) {
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        backgroundColor: Colors.white,
+        side: const BorderSide(color: Colors.grey),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      ),
+      onPressed: () {
+        sendMessage(text);
+      },
+      child: Text(text, style: const TextStyle(fontSize: 13, color: Colors.black)),
+    );
+  }
+}
