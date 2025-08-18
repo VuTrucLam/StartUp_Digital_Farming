@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../service/api_service.dart';
+
+
 class ChatAIPage extends StatefulWidget {
   const ChatAIPage({super.key});
 
@@ -9,6 +12,10 @@ class ChatAIPage extends StatefulWidget {
 
 class _ChatAIPageState extends State<ChatAIPage> {
   final TextEditingController _controller = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+  final ApiService api = ApiService();
+  bool _isLoading = false;
+
   final List<Map<String, String>> messages = [
     {
       "sender": "ai",
@@ -17,12 +24,43 @@ class _ChatAIPageState extends State<ChatAIPage> {
     },
   ];
 
-  void sendMessage(String text) {
+  Future<void> sendMessage(String text) async {
     if (text.trim().isEmpty) return;
+
     setState(() {
       messages.add({"sender": "user", "text": text});
+      _isLoading = true;
     });
     _controller.clear();
+    _scrollToBottom();
+
+    try {
+      final answer = await api.askAI(text);
+      setState(() {
+        messages.add({"sender": "ai", "text": answer});
+      });
+    } catch (e) {
+      setState(() {
+        messages.add({"sender": "ai", "text": "❌ Lỗi khi gọi API: $e"});
+      });
+    }
+
+    setState(() {
+      _isLoading = false;
+    });
+    _scrollToBottom();
+  }
+
+  void _scrollToBottom() {
+    Future.delayed(const Duration(milliseconds: 100), () {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
   }
 
   Widget buildMessage(String sender, String text) {
@@ -51,9 +89,7 @@ class _ChatAIPageState extends State<ChatAIPage> {
             // Header
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: const BoxDecoration(
-                color: Colors.blue,
-              ),
+              decoration: const BoxDecoration(color: Colors.blue),
               child: Row(
                 children: [
                   Container(
@@ -62,7 +98,8 @@ class _ChatAIPageState extends State<ChatAIPage> {
                       color: Colors.white.withOpacity(0.2),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.support_agent, color: Colors.white),
+                    child:
+                        const Icon(Icons.support_agent, color: Colors.white),
                   ),
                   const SizedBox(width: 8),
                   Column(
@@ -79,7 +116,8 @@ class _ChatAIPageState extends State<ChatAIPage> {
                         children: [
                           const Text(
                             "Chuyên gia tư vấn 24/7",
-                            style: TextStyle(color: Colors.white70, fontSize: 12),
+                            style:
+                                TextStyle(color: Colors.white70, fontSize: 12),
                           ),
                           const SizedBox(width: 6),
                           Container(
@@ -100,6 +138,7 @@ class _ChatAIPageState extends State<ChatAIPage> {
             // Nội dung chat
             Expanded(
               child: ListView.builder(
+                controller: _scrollController,
                 padding: const EdgeInsets.all(12),
                 itemCount: messages.length,
                 itemBuilder: (context, index) {
@@ -128,28 +167,44 @@ class _ChatAIPageState extends State<ChatAIPage> {
                       Expanded(
                         child: TextField(
                           controller: _controller,
+                          onSubmitted: (_) =>
+                              _isLoading ? null : sendMessage(_controller.text),
                           decoration: const InputDecoration(
                             hintText: "Hỏi về chăm sóc cà phê...",
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.all(Radius.circular(30)),
+                              borderRadius:
+                                  BorderRadius.all(Radius.circular(30)),
                               borderSide: BorderSide.none,
                             ),
                             filled: true,
                             fillColor: Color(0xFFF3F3F3),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 16),
+                            contentPadding:
+                                EdgeInsets.symmetric(horizontal: 16),
                           ),
                         ),
                       ),
                       const SizedBox(width: 6),
                       GestureDetector(
-                        onTap: () => sendMessage(_controller.text),
+                        onTap: _isLoading
+                            ? null
+                            : () => sendMessage(_controller.text),
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: const BoxDecoration(
                             color: Colors.blue,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.send, color: Colors.white, size: 20),
+                          child: _isLoading
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.send,
+                                  color: Colors.white, size: 20),
                         ),
                       ),
                     ],
@@ -182,12 +237,14 @@ class _ChatAIPageState extends State<ChatAIPage> {
       style: OutlinedButton.styleFrom(
         backgroundColor: Colors.white,
         side: const BorderSide(color: Colors.grey),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding:
+            const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       ),
       onPressed: () {
-        sendMessage(text);
+        if (!_isLoading) sendMessage(text);
       },
-      child: Text(text, style: const TextStyle(fontSize: 13, color: Colors.black)),
+      child: Text(text,
+          style: const TextStyle(fontSize: 13, color: Colors.black)),
     );
   }
 }

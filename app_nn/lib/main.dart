@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart'; // Thêm để lưu
 
 import 'screens/alert.dart';
 import 'screens/chat_ai.dart';
+import 'screens/lo.dart';
 import 'screens/login.dart';
 import 'screens/notifications.dart';
 import 'screens/overview.dart';
@@ -34,6 +35,7 @@ class AgricultureApp extends StatelessWidget {
         '/register': (context) => RegisterPage(),
         '/notifications': (context) => NotificationsPage(),
         '/settings': (context) => SettingsPage(),
+        '/lo':(context) => LoPage(),
       },
     );
   }
