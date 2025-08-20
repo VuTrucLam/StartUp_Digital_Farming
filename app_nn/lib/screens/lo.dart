@@ -109,7 +109,8 @@ class _LoPageState extends State<LoPage> {
                       dateCtr.text = _formatDate(picked);
                     }
                   },
-                  validator: (v) => (v == null || v.isEmpty) ? 'Vui lòng chọn ngày' : null,
+                  validator: (v) =>
+                      (v == null || v.isEmpty) ? 'Vui lòng chọn ngày' : null,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -136,11 +137,18 @@ class _LoPageState extends State<LoPage> {
                     onPressed: () {
                       if (formKey.currentState?.validate() ?? false) {
                         // TODO: Gửi dữ liệu lên API/DB tại đây
-                        debugPrint('Lưu: crop=$crop lot=$lot date=${dateCtr.text} qty=${qtyCtr.text}');
+                        debugPrint(
+                          'Lưu: crop=$crop lot=$lot date=${dateCtr.text} qty=${qtyCtr.text}',
+                        );
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Đã lưu $crop - Lô $lot')), 
+                          SnackBar(content: Text('Đã lưu $crop - Lô $lot')),
                         );
                         Navigator.pop(ctx);
+                        Navigator.pushNamedAndRemoveUntil(
+                          context,
+                          '/home',
+                          (route) => false,
+                        );
                       }
                     },
                   ),
@@ -223,7 +231,10 @@ class _CropCard extends StatelessWidget {
                         ),
                       ),
                       onPressed: () => onTapLot(lot),
-                      child: Text('Lô $lot', style: const TextStyle(fontSize: 16)),
+                      child: Text(
+                        'Lô $lot',
+                        style: const TextStyle(fontSize: 16),
+                      ),
                     ),
                   )
                   .toList(),
