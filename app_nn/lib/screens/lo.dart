@@ -11,6 +11,23 @@ class _LoPageState extends State<LoPage> {
   // Danh sách các lô
   List<Map<String, dynamic>> lots = [];
 
+  // Hàm format ngày
+  String _formatDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final year = date.year.toString();
+    return '$day/$month/$year';
+  }
+
+  // Hàm kiểm tra dữ liệu đầu vào
+  bool _validateInput(Map<String, dynamic> lot) {
+    return lot['name']?.isNotEmpty == true &&
+           lot['date_planted']?.isNotEmpty == true &&
+           lot['tree_count'] > 0 &&
+           lot['variety']?.isNotEmpty == true &&
+           lot['status']?.isNotEmpty == true;
+  }
+
   // Hàm mở form thêm lô
   void _showAddLotForm(BuildContext context) {
     final TextEditingController nameController = TextEditingController();
@@ -18,7 +35,6 @@ class _LoPageState extends State<LoPage> {
     final TextEditingController treeCountController = TextEditingController();
     final TextEditingController varietyController = TextEditingController();
     final TextEditingController statusController = TextEditingController();
-    final TextEditingController expectedHarvestController = TextEditingController();
 
     showModalBottomSheet(
       context: context,
@@ -52,16 +68,35 @@ class _LoPageState extends State<LoPage> {
                   decoration: const InputDecoration(
                     labelText: "Tên lô",
                     border: OutlineInputBorder(),
+                    errorBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Colors.red),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 15),
 
                 TextField(
                   controller: datePlantedController,
+                  readOnly: true,
                   decoration: const InputDecoration(
                     labelText: "Ngày vào (dd/MM/yyyy)",
                     border: OutlineInputBorder(),
+                    errorBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Colors.red),
+                    ),
                   ),
+                  onTap: () async {
+                    final now = DateTime.now();
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: now,
+                      firstDate: DateTime(now.year - 5),
+                      lastDate: DateTime(now.year + 5),
+                    );
+                    if (picked != null) {
+                      datePlantedController.text = _formatDate(picked);
+                    }
+                  },
                 ),
                 const SizedBox(height: 15),
 
@@ -70,6 +105,9 @@ class _LoPageState extends State<LoPage> {
                   decoration: const InputDecoration(
                     labelText: "Số lượng cây",
                     border: OutlineInputBorder(),
+                    errorBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Colors.red),
+                    ),
                   ),
                   keyboardType: TextInputType.number,
                 ),
@@ -80,6 +118,9 @@ class _LoPageState extends State<LoPage> {
                   decoration: const InputDecoration(
                     labelText: "Loại giống",
                     border: OutlineInputBorder(),
+                    errorBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Colors.red),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 15),
@@ -89,46 +130,80 @@ class _LoPageState extends State<LoPage> {
                   decoration: const InputDecoration(
                     labelText: "Trạng thái",
                     border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 15),
-
-                TextField(
-                  controller: expectedHarvestController,
-                  decoration: const InputDecoration(
-                    labelText: "Ngày xuất dự kiến",
-                    border: OutlineInputBorder(),
+                    errorBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Colors.red),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 20),
 
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  onPressed: () {
-                    final newLot = {
-                      "name": nameController.text,
-                      "date_planted": datePlantedController.text,
-                      "tree_count": int.tryParse(treeCountController.text) ?? 0,
-                      "variety": varietyController.text,
-                      "status": statusController.text,
-                      "expected_harvest": expectedHarvestController.text,
-                    };
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.grey,
+                          padding: const EdgeInsets.symmetric(vertical: 15),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text(
+                          "Hủy",
+                          style: TextStyle(fontSize: 16, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.green,
+                          padding: const EdgeInsets.symmetric(vertical: 15),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: () {
+                          final newLot = {
+                            "name": nameController.text,
+                            "date_planted": datePlantedController.text,
+                            "tree_count": int.tryParse(treeCountController.text) ?? 0,
+                            "variety": varietyController.text,
+                            "status": statusController.text,
+                          };
 
-                    setState(() {
-                      lots.add(newLot);
-                    });
-
-                    Navigator.pop(context);
-                  },
-                  child: const Center(
-                    child: Text("Lưu thông tin", style: TextStyle(fontSize: 16, color: Colors.white)),
-                  ),
+                          if (_validateInput(newLot)) {
+                            setState(() {
+                              lots.add(newLot);
+                            });
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text("Thêm lô thành công!"),
+                                backgroundColor: Colors.green,
+                              ),
+                            );
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text("Vui lòng điền đầy đủ thông tin hợp lệ!"),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
+                        },
+                        child: const Text(
+                          "Lưu thông tin",
+                          style: TextStyle(fontSize: 16, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 20),
               ],
             ),
           ),
@@ -148,13 +223,15 @@ class _LoPageState extends State<LoPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(lot["name"], style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(
+              lot["name"],
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 8),
             Text("Ngày vào: ${lot["date_planted"]}"),
             Text("Số lượng cây: ${lot["tree_count"]}"),
             Text("Loại giống: ${lot["variety"]}"),
             Text("Trạng thái: ${lot["status"]}"),
-            Text("Ngày xuất dự kiến: ${lot["expected_harvest"]}"),
           ],
         ),
       ),
@@ -167,6 +244,15 @@ class _LoPageState extends State<LoPage> {
       appBar: AppBar(
         title: const Text("Quản lý Lô"),
         backgroundColor: Colors.green,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.home),
+            onPressed: () {
+              Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+            },
+            tooltip: 'Về trang chủ',
+          ),
+        ],
       ),
       body: lots.isEmpty
           ? const Center(child: Text("Chưa có lô nào, hãy thêm mới."))

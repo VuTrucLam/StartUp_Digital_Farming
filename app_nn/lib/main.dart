@@ -185,6 +185,13 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             },
           ),
+          IconButton(
+            icon: Icon(Icons.forest, color: Colors.white),
+            onPressed: () {
+              Navigator.pushNamed(context, '/lo');
+            },
+            tooltip: 'Quản lý Lô',
+          ),
         ],
       ),
       body: IndexedStack(index: _selectedIndex, children: _screens),
