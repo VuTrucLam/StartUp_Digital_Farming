@@ -213,25 +213,47 @@ class _LoPageState extends State<LoPage> {
   }
 
   // Giao diện hiển thị danh sách lô
-  Widget _buildLotCard(Map<String, dynamic> lot) {
+  Widget _buildLotCard(Map<String, dynamic> lot, int index) {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
       elevation: 3,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(15.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              lot["name"],
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    lot["name"],
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Text("Ngày vào: ${lot["date_planted"]}"),
+                  Text("Số lượng cây: ${lot["tree_count"]}"),
+                  Text("Loại giống: ${lot["variety"]}"),
+                  Text("Trạng thái: ${lot["status"]}"),
+                ],
+              ),
             ),
-            const SizedBox(height: 8),
-            Text("Ngày vào: ${lot["date_planted"]}"),
-            Text("Số lượng cây: ${lot["tree_count"]}"),
-            Text("Loại giống: ${lot["variety"]}"),
-            Text("Trạng thái: ${lot["status"]}"),
+            IconButton(
+              icon: const Icon(Icons.delete, color: Colors.red),
+              onPressed: () {
+                setState(() {
+                  lots.removeAt(index);
+                });
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text("Xóa lô thành công!"),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              },
+              tooltip: 'Xóa lô',
+            ),
           ],
         ),
       ),
@@ -259,7 +281,7 @@ class _LoPageState extends State<LoPage> {
           : ListView.builder(
               itemCount: lots.length,
               itemBuilder: (context, index) {
-                return _buildLotCard(lots[index]);
+                return _buildLotCard(lots[index], index);
               },
             ),
       floatingActionButton: FloatingActionButton(
