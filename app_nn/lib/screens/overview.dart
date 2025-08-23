@@ -166,7 +166,7 @@ class OverviewScreen extends StatelessWidget {
                           icon: Icons.thermostat,
                           label: "Nhiệt độ",
                           range: "24-28°C",
-                          initialData: [25, 25.1, 25.2, 25.5, 25.7],
+                          initialData: [[25, 25.1, 25.2, 25.5, 25.7]],
                           color: Colors.red,
                           
                         ),
@@ -177,7 +177,7 @@ class OverviewScreen extends StatelessWidget {
                           icon: Icons.water_drop,
                           label: "Độ ẩm",
                           range: "70-80%",
-                          initialData: [70, 72, 74, 76, 75, 77],
+                          initialData: [[70, 72, 74, 76, 75, 77]],
                           color: Colors.blue,
                           
                         ),
@@ -192,7 +192,7 @@ class OverviewScreen extends StatelessWidget {
                           icon: Icons.bolt,
                           label: "pH đất",
                           range: "6.0-6.5",
-                          initialData: [6.1, 6.2, 6.3, 6.25, 6.3, 6.35],
+                          initialData: [[6.1, 6.2, 6.3, 6.25, 6.3, 6.35]],
                           color: Colors.green,
                           
                         ),
@@ -200,12 +200,16 @@ class OverviewScreen extends StatelessWidget {
                       SizedBox(width: 8),
                       Expanded(
                         child: EnvironmentChart(
-                          icon: Icons.wb_sunny,
-                          label: "Ánh sáng",
-                          range: "40-60%",
-                          initialData: [42, 44, 46, 45, 47, 48],
-                          color: Colors.orange,
-                          
+                        icon: Icons.local_florist,
+                        label: "NPK",
+                        range: "50-80 mg/kg (N), 20-40 mg/kg (P), 50-80 mg/kg (K)",
+                        initialData: [
+                          [42, 44, 46, 45, 47, 48], // Dữ liệu ban đầu cho N
+                          [15, 18, 20, 22, 19, 21], // Dữ liệu ban đầu cho P
+                          [40, 42, 44, 43, 45, 46], // Dữ liệu ban đầu cho K
+                        ],
+                        color: Colors.orange,
+
                         ),
                       ),
                     ],
