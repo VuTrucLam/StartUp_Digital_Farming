@@ -4,23 +4,24 @@ from flask_cors import CORS
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 from werkzeug.security import check_password_hash, generate_password_hash
-import re
-from functools import wraps
+import unicodedata
 
 from crawler import get_text_from_url
 from embeddings import create_vector_store, load_vector_store, strip_html_tags
 from llm import generate_answer, MAX_TOKENS, tokenizer
 
+from bson.objectid import ObjectId 
+
 app = Flask(__name__)
 CORS(app, resources={r"/*": {"origins": "*"}})
-app.config['JSON_AS_ASCII'] = False
+app.config['JSON_AS_ASCII'] = False  # giữ tiếng Việt
 
 def json_utf8(data, status=200):
     resp = make_response(jsonify(data), status)
     resp.headers["Content-Type"] = "application/json; charset=utf-8"
     return resp
 
-# MongoDB
+# Mongo (giữ như bạn)
 try:
     client = MongoClient("mongodb+srv://lp177529:12345678chin@agriducloi.lg253n8.mongodb.net/?retryWrites=true&w=majority")
     db = client["testdb"]
@@ -30,6 +31,7 @@ except PyMongoError as e:
     print(f"❌ Lỗi kết nối MongoDB: {e}")
     raise
 
+# nguồn mặc định
 SOURCE_URLS = [
     "https://agridrone.vn/cac-loai-benh-tren-cay-ca-phe/",
     "https://accdaklak.vn/",
@@ -58,50 +60,13 @@ def load_sources_on_start():
 
 load_sources_on_start()
 
-# Kiểm tra username hợp lệ: >=2 ký tự và có ít nhất 1 dấu cách
-def is_user(username):
-    if not username:
-        return False
-    username = username.strip()
-    if len(username) < 2:
-        return False
-    if " " not in username:
-        return False
-    return True
-
-# Kiểm tra email
-def is_valid_email(email):
-    pattern = r"^[\w\.-]+@[\w\.-]+\.\w+$"
-    return bool(re.match(pattern, email))
-
-# Kiểm tra mật khẩu mạnh
-def is_strong_password(password):
-    if len(password) < 8:
-        return False
-    if not re.search(r"[A-Z]", password):
-        return False
-    if not re.search(r"[a-z]", password):
-        return False
-    if not re.search(r"\d", password):
-        return False
-    if not re.search(r"[!@#$%^&*(),.?\":{}|<>]", password):
-        return False
-    return True
-
-# decorator login_required
-def login_required(f):
-    @wraps(f)
-    def decorated(*args, **kwargs):
-        user_id = request.json.get("user_id") if request.is_json else None
-        if not user_id:
-            return json_utf8({"error": "Chưa đăng nhập"}, 401)
-        return f(*args, **kwargs)
-    return decorated
-
-# ROUTES
 @app.route("/", methods=["GET"])
 def home():
     return json_utf8({"status": "Server is running"})
+
+@app.route("/hello", methods=["GET"])
+def hello():
+    return json_utf8({"message": "Xin chào — API trả tiếng Việt chuẩn."})
 
 @app.route("/register", methods=["POST"])
 def register():
@@ -109,31 +74,12 @@ def register():
     username = data.get("username")
     password = data.get("password")
     email = data.get("email")
-
-    # Kiểm tra dữ liệu bắt buộc
-    if not username or not password or not email:
-        return json_utf8({"error": "Thiếu username, email hoặc password"}, 400)
-
-    # Kiểm tra username hợp lệ
-    if not is_user(username):
-        return json_utf8({"error": "Username phải có ít nhất 2 ký tự và 1 dấu cách"}, 400)
-
-    # Kiểm tra email hợp lệ
-    if not is_valid_email(email):
-        return json_utf8({"error": "Email không hợp lệ"}, 400)
-
-    # Kiểm tra mật khẩu mạnh
-    if not is_strong_password(password):
-        return json_utf8({"error": "Mật khẩu yếu. Phải ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt."}, 400)
-
-    # Kiểm tra trùng username
+    if not username or not password:
+        return json_utf8({"error": "Thiếu username hoặc password"}, 400)
     if collection.find_one({"username": username}):
         return json_utf8({"error": "Username đã tồn tại"}, 400)
-
-    # Hash mật khẩu và lưu
     hashed = generate_password_hash(password)
     user_id = collection.insert_one({"username": username, "email": email, "password": hashed}).inserted_id
-
     return json_utf8({"message": "Đăng ký thành công", "user_id": str(user_id)}, 201)
 
 @app.route("/login", methods=["POST"])
@@ -141,21 +87,16 @@ def login():
     data = request.get_json(silent=True) or {}
     username = data.get("username")
     password = data.get("password")
-
     if not username or not password:
         return json_utf8({"error": "Thiếu username hoặc password"}, 400)
-
     user = collection.find_one({"username": username})
     if not user:
         return json_utf8({"error": "Tài khoản không tồn tại"}, 404)
-
     if check_password_hash(user["password"], password):
         return json_utf8({"message": "Đăng nhập thành công", "user_id": str(user["_id"])})
-
     return json_utf8({"error": "Sai mật khẩu"}, 401)
 
 @app.route("/update-sources", methods=["POST"])
-@login_required
 def update_sources():
     global db_vector
     payload = request.get_json(silent=True) or {}
@@ -174,7 +115,6 @@ def update_sources():
     return json_utf8({"message": "Cập nhật nguồn thành công", "total_urls": len(urls)})
 
 @app.route("/ask", methods=["POST"])
-@login_required
 def ask():
     payload = request.get_json(silent=True) or {}
     question = payload.get("question")
@@ -182,18 +122,273 @@ def ask():
         return json_utf8({"error": "Câu hỏi trống"}, 400)
     if not db_vector:
         return json_utf8({"error": "Chưa có dữ liệu"}, 400)
+    # tìm context
     results = db_vector.similarity_search(question, k=5)
     context = "\n".join([strip_html_tags(r.page_content) for r in results])
+    # truncate tokens an toàn (sử dụng tokenizer nếu cần)
     try:
         tokens = tokenizer.encode(context, truncation=True, max_length=MAX_TOKENS)
         context_truncated = tokenizer.decode(tokens, skip_special_tokens=True)
     except Exception:
-        context_truncated = context[:20000]
+        context_truncated = context[:20000]  # fallback simple
     answer = generate_answer(context_truncated, question)
     return json_utf8({
         "answer": answer,
         "sources": list({(r.metadata or {}).get("source", "") for r in results})
     })
+
+users_col = db["users"]
+plots_col = db["plots"]
+care_logs_col = db["care_logs"]
+collection_col = db["collections"]
+
+from bson.objectid import ObjectId   # để xử lý _id trong MongoDB
+
+# ================== COLLECTIONS ==================
+users_col = db["lp177529"]
+plots_col = db["plots"]
+care_logs_col = db["care_logs"]
+collection_col = db["collections"]
+
+# ================== API QUẢN LÝ LÔ ==================
+
+# Tạo lô mới
+@app.route("/plots", methods=["POST"])
+def create_plot():
+    data = request.get_json(silent=True) or {}
+    user_id = data.get("user_id")
+    name = data.get("name")
+    date_planted = data.get("date_planted")
+    expected_harvest = data.get("expected_harvest")
+    tree_count = data.get("tree_count")
+    variety = data.get("variety")
+    status = data.get("status", "active")
+
+    if not user_id or not name:
+        return json_utf8({"error": "Thiếu user_id hoặc name"}, 400)
+
+    # kiểm tra user tồn tại
+    if not users_col.find_one({"_id": ObjectId(user_id)}):
+        return json_utf8({"error": "User không tồn tại"}, 404)
+
+    plot = {
+        "user_id": ObjectId(user_id),
+        "name": name,
+        "date_planted": date_planted,
+        "expected_harvest": expected_harvest,
+        "tree_count": tree_count,
+        "variety": variety,
+        "status": status
+    }
+    inserted = plots_col.insert_one(plot)
+    return json_utf8({"message": "Thêm lô thành công", "plot_id": str(inserted.inserted_id)}, 201)
+
+# Lấy tất cả lô của 1 user
+@app.route("/plots/<user_id>", methods=["GET"])
+def get_plots_by_user(user_id):
+    try:
+        # kiểm tra user có tồn tại
+        if not users_col.find_one({"_id": ObjectId(user_id)}):
+            return json_utf8({"error": "User không tồn tại"}, 404)
+
+        plots = list(plots_col.find({"user_id": ObjectId(user_id)}))
+        for plot in plots:
+            plot["_id"] = str(plot["_id"])
+            plot["user_id"] = str(plot["user_id"])
+
+        return json_utf8({"plots": plots}, 200)
+
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+
+
+# Lấy chi tiết 1 lô
+@app.route("/plot/<plot_id>", methods=["GET"])
+def get_plot_detail(plot_id):
+    try:
+        plot = plots_col.find_one({"_id": ObjectId(plot_id)})
+        if not plot:
+            return json_utf8({"error": "Plot không tồn tại"}, 404)
+
+        plot["_id"] = str(plot["_id"])
+        plot["user_id"] = str(plot["user_id"])
+        return json_utf8({"plot": plot}, 200)
+
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+
+
+# Xóa lô theo ID
+@app.route("/plots/<plot_id>", methods=["DELETE"])
+def delete_plot(plot_id):
+    try:
+        result = plots_col.delete_one({"_id": ObjectId(plot_id)})
+        if result.deleted_count == 0:
+            return json_utf8({"error": "Không tìm thấy lô để xóa"}, 404)
+
+        # Xóa kèm care_logs và collections liên quan
+        care_logs_col.delete_many({"plot_id": ObjectId(plot_id)})
+        collection_col.delete_many({"plot_id": ObjectId(plot_id)})
+
+        return json_utf8({"message": "Xóa lô thành công"})
+    except Exception as e:
+        return json_utf8({"error": f"Lỗi khi xóa lô: {str(e)}"}, 500)
+    
+
+# Thêm care log mới
+@app.route("/care_logs", methods=["POST"])
+def add_care_log():
+    data = request.get_json(silent=True) or {}
+    plot_id = data.get("plot_id")
+    date = data.get("date")
+    activity = data.get("activity")
+    detail = data.get("detail")
+
+    if not plot_id or not activity:
+        return json_utf8({"error": "Thiếu plot_id hoặc activity"}, 400)
+
+    # kiểm tra lô tồn tại
+    if not plots_col.find_one({"_id": ObjectId(plot_id)}):
+        return json_utf8({"error": "Plot không tồn tại"}, 404)
+
+    log = {
+        "plot_id": ObjectId(plot_id),
+        "date": date,
+        "activity": activity,
+        "detail": detail
+    }
+
+    inserted = care_logs_col.insert_one(log)
+    return json_utf8({
+        "message": "Thêm care log thành công",
+        "log_id": str(inserted.inserted_id)
+    }, 201)
+
+# Xóa care log theo ID
+@app.route("/care_logs/<log_id>", methods=["DELETE"])
+def delete_care_log(log_id):
+    try:
+        result = care_logs_col.delete_one({"_id": ObjectId(log_id)})
+        if result.deleted_count == 0:
+            return json_utf8({"error": "Care log không tồn tại"}, 404)
+
+        return json_utf8({"message": "Xóa care log thành công"}, 200)
+
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+    
+# Sửa care log
+@app.route("/care_logs/<log_id>", methods=["PUT"])
+def update_care_log(log_id):
+    data = request.get_json(silent=True) or {}
+
+    try:
+        # Tìm care log hiện có
+        existing_log = care_logs_col.find_one({"_id": ObjectId(log_id)})
+        if not existing_log:
+            return json_utf8({"error": "Care log không tồn tại"}, 404)
+
+        # Dữ liệu update (chỉ lấy những field có trong request)
+        update_data = {}
+        for field in ["plot_id", "date", "activity", "detail"]:
+            if field in data and data[field] is not None:
+                # Nếu sửa plot_id thì convert sang ObjectId
+                if field == "plot_id":
+                    update_data[field] = ObjectId(data[field])
+                else:
+                    update_data[field] = data[field]
+
+        if not update_data:
+            return json_utf8({"message": "Không có dữ liệu để cập nhật"}, 400)
+
+        # Thực hiện update
+        care_logs_col.update_one(
+            {"_id": ObjectId(log_id)},
+            {"$set": update_data}
+        )
+
+        return json_utf8({"message": "Cập nhật care log thành công"}, 200)
+
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+
+# lấy tất cả nhật kí 
+@app.route("/care_logs/<plot_id>", methods=["GET"])
+def get_care_logs(plot_id):
+    try:
+        logs = care_logs_col.find({"plot_id": ObjectId(plot_id)})
+        result = []
+        for log in logs:
+            result.append({
+                "id": str(log["_id"]),
+                "plot_id": str(log["plot_id"]),
+                "date": log.get("date"),
+                "activity": log.get("activity"),
+                "detail": log.get("detail")
+            })
+
+        return json_utf8({"care_logs": result}, 200)
+
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+    
+# Lấy tất cả care logs của 1 lô theo ngày
+@app.route("/care_logs/<plot_id>/by_date", methods=["GET"])
+def get_care_logs_by_date(plot_id):
+    try:
+        log_date = request.args.get("date")  # lấy từ query param ?date=21/08/2025
+
+        if not log_date:
+            return json_utf8({"error": "Missing date"}, 400)
+
+        logs = care_logs_col.find({
+            "plot_id": ObjectId(plot_id),
+            "date": log_date
+        })
+
+        result = []
+        for log in logs:
+            result.append({
+                "id": str(log["_id"]),
+                "plot_id": str(log["plot_id"]),
+                "date": log.get("date"),
+                "activity": log.get("activity"),
+                "detail": log.get("detail")
+            })
+
+        return json_utf8({"care_logs": result}, 200)
+
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+    
+# tìm kiếm activity theo keyword
+@app.route("/care_logs/<plot_id>/search", methods=["GET"])
+def search_care_logs(plot_id):
+    try:
+        keyword = request.args.get("keyword")
+        if not keyword:
+            return json_utf8({"error": "Missing keyword"}, 400)
+
+        # Tìm kiếm không phân biệt hoa/thường bằng regex
+        logs = care_logs_col.find({
+            "plot_id": ObjectId(plot_id),
+            "activity": {"$regex": keyword, "$options": "i"}
+        })
+
+        result = []
+        for log in logs:
+            result.append({
+                "id": str(log["_id"]),
+                "plot_id": str(log["plot_id"]),
+                "date": log.get("date"),
+                "activity": log.get("activity"),
+                "detail": log.get("detail")
+            })
+
+        return json_utf8({"care_logs": result}, 200)
+
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)

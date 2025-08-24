@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart'; // Thêm để lưu và kiểm tra trạng thái đăng nhập
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'screens/alert.dart';
 import 'screens/chat_ai.dart';
@@ -14,7 +14,7 @@ import 'screens/diary.dart';
 import 'screens/garden_map.dart';
 import 'screens/register.dart';
 import 'screens/setting.dart';
-import 'screens/splash_screen.dart'; // Thêm file SplashScreen
+import 'screens/splash_screen.dart';
 
 void main() {
   runApp(AgricultureApp());
@@ -27,15 +27,15 @@ class AgricultureApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Ứng dụng Nông nghiệp',
       theme: ThemeData(primarySwatch: Colors.green, fontFamily: 'Roboto'),
-      initialRoute: '/splash', // Đặt SplashScreen làm màn hình khởi đầu
+      initialRoute: '/splash',
       routes: {
-        '/splash': (context) => SplashScreen(), // Thêm route cho SplashScreen
+        '/splash': (context) => SplashScreen(),
         '/home': (context) => HomeScreen(),
         '/login': (context) => LoginPage(),
         '/register': (context) => RegisterPage(),
         '/notifications': (context) => NotificationsPage(),
         '/settings': (context) => SettingsPage(),
-        '/lo':(context) => LoPage(),
+        '/lo': (context) => LoPage(),
       },
     );
   }
@@ -48,17 +48,41 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
-  String apiMessage = ""; // Lưu dữ liệu trả về từ API
-  String username = ""; // Lưu username của người dùng
-  bool _isLoggedIn = false; // Trạng thái đăng nhập
+  String apiMessage = "";
+  String username = "";
+  bool _isLoggedIn = false;
+  String? plotId; // plot_id lấy từ SharedPreferences
 
-  // Hàm kiểm tra trạng thái đăng nhập khi khởi động (đã di chuyển sang SplashScreen)
-  // Future<void> _checkLoginStatus() async { ... }
+  // Các màn hình sẽ được cập nhật động để truyền plotId
+  List<Widget> _screens = [];
 
-  // Hàm gọi API Flask
+  @override
+  void initState() {
+    super.initState();
+    _fetchApiData();
+    _checkLoginStatus();
+    _loadSelectedPlot();
+  }
+
+  // Lấy plot_id đã lưu trong SharedPreferences
+  Future<void> _loadSelectedPlot() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    setState(() {
+      plotId = prefs.getString('selected_plot_id');
+      _screens = [
+        OverviewScreen(),
+        alike(),
+        DiaryPage(plotId: plotId ?? ""),
+        AlertPage(),
+        ChatAIPage(),
+        GardenMapPage(),
+      ];
+    });
+  }
+
   Future<void> _fetchApiData() async {
     try {
-      var url = Uri.parse("http://192.168.1.4:5000/hello"); // Đổi thành IP của bạn
+      var url = Uri.parse("http://192.168.1.4:5000/hello");
       var response = await http.get(url);
 
       if (response.statusCode == 200) {
@@ -78,7 +102,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // Hàm đăng xuất
   Future<void> _logout() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.remove('username');
@@ -90,14 +113,6 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.pushReplacementNamed(context, '/login');
   }
 
-  @override
-  void initState() {
-    super.initState();
-    _fetchApiData(); // Gọi API khi app mở
-    _checkLoginStatus(); // Kiểm tra trạng thái đăng nhập (giữ lại để cập nhật UI)
-  }
-
-  // Hàm kiểm tra trạng thái đăng nhập (giữ lại để đồng bộ UI)
   Future<void> _checkLoginStatus() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     String? savedUsername = prefs.getString('username');
@@ -109,17 +124,17 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // Danh sách các màn hình
-  final List<Widget> _screens = [
-    OverviewScreen(),
-    alike(),
-    DiaryPage(),
-    AlertPage(),
-    ChatAIPage(),
-    GardenMapPage(),
-  ];
-
-  void _onItemTapped(int index) {
+  // Khi bấm tab
+  void _onItemTapped(int index) async {
+    if (index == 2) {
+      // Tab "Nhật ký" được chọn
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      String? selectedPlotId = prefs.getString('selected_plot_id');
+      setState(() {
+        plotId = selectedPlotId ?? "";
+        _screens[2] = DiaryPage(plotId: plotId!);
+      });
+    }
     setState(() {
       _selectedIndex = index;
     });

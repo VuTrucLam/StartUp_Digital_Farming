@@ -1,67 +1,260 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart'; // thêm intl
 
 // Mô hình Task
 class Task {
+  String id; // id từ server
   String title;
   String note;
-  final DateTime date;
+  final String date;
 
   Task({
+    required this.id,
     required this.title,
     required this.date,
     this.note = '',
   });
 }
 
-// Mô hình DiaryEntry
-class DiaryEntry {
-  final DateTime date;
-  List<Task> tasks;
-
-  DiaryEntry({
-    required this.date,
-    required this.tasks,
-  });
-}
-
 class DiaryPage extends StatefulWidget {
-  const DiaryPage({super.key});
+  final String plotId;
+
+  const DiaryPage({super.key, required this.plotId});
 
   @override
   State<DiaryPage> createState() => _DiaryPageState();
 }
 
 class _DiaryPageState extends State<DiaryPage> {
-  List<DiaryEntry> entries = [];
+  List<Task> tasks = [];
   String searchQuery = '';
+  bool isLoading = true;
+
+  final DateFormat _dateFormatter = DateFormat('dd/MM/yyyy'); // formatter
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTasks();
+  }
+
+  @override
+  void didUpdateWidget(covariant DiaryPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.plotId != widget.plotId) {
+      _loadTasks();
+    }
+  }
+
+  String _getHost() {
+    if (kIsWeb) return 'localhost';
+    return '10.0.2.2';
+  }
+
+  Future<void> _loadTasks() async {
+    setState(() => isLoading = true);
+    try {
+      final url = Uri.parse("http://${_getHost()}:5000/care_logs/${widget.plotId}");
+      final response = await http.get(url);
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final logs = data['care_logs'] as List;
+        setState(() {
+          tasks = logs
+              .map((log) => Task(
+                    id: log['id'],
+                    title: log['activity'],
+                    note: log['detail'] ?? '',
+                    date: log['date'], // server trả về dd/MM/yyyy
+                  ))
+              .toList();
+          isLoading = false;
+        });
+      } else {
+        setState(() {
+          tasks = [];
+          isLoading = false;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        tasks = [];
+        isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _addOrEditTask({Task? existingTask}) async {
+    final titleController = TextEditingController(text: existingTask?.title ?? '');
+    final noteController = TextEditingController(text: existingTask?.note ?? '');
+    DateTime selectedDate = existingTask != null
+        ? DateTime.parse(existingTask.date.split('/').reversed.join('-'))
+        : DateTime.now();
+
+    await showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setStateDialog) {
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            backgroundColor: Colors.grey[200],
+            title: Text(
+              existingTask != null ? 'Sửa Hoạt Động' : 'Thêm Hoạt Động Mới',
+              style: TextStyle(color: Colors.green[800]),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ElevatedButton.icon(
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: selectedDate,
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime(2100),
+                      );
+                      if (picked != null) {
+                        setStateDialog(() => selectedDate = picked);
+                      }
+                    },
+                    icon: Icon(Icons.calendar_today, color: Colors.white),
+                    label: Text(
+                      'Ngày: ${_dateFormatter.format(selectedDate)}',
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green[400],
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: titleController,
+                    decoration: InputDecoration(
+                      labelText: 'Tiêu đề',
+                      labelStyle: TextStyle(color: Colors.green[600]),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: Colors.green[400]!),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: noteController,
+                    decoration: InputDecoration(
+                      labelText: 'Chi tiết',
+                      labelStyle: TextStyle(color: Colors.green[600]),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: Colors.green[400]!),
+                      ),
+                    ),
+                    maxLines: 3,
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text('Hủy', style: TextStyle(color: Colors.red[400])),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  if (titleController.text.isEmpty) return;
+                  final formattedDate = _dateFormatter.format(selectedDate);
+                  if (existingTask == null) {
+                    // Thêm mới
+                    final url = Uri.parse("http://${_getHost()}:5000/care_logs");
+                    final body = jsonEncode({
+                      "plot_id": widget.plotId,
+                      "date": formattedDate,
+                      "activity": titleController.text,
+                      "detail": noteController.text,
+                    });
+                    final response = await http.post(
+                      url,
+                      headers: {"Content-Type": "application/json"},
+                      body: body,
+                    );
+                    if (response.statusCode == 201) {
+                      _loadTasks();
+                      Navigator.pop(context);
+                    }
+                  } else {
+                    // Sửa
+                    final url =
+                        Uri.parse("http://${_getHost()}:5000/care_logs/${existingTask.id}");
+                    final body = jsonEncode({
+                      "date": formattedDate,
+                      "activity": titleController.text,
+                      "detail": noteController.text,
+                    });
+                    final response = await http.put(
+                      url,
+                      headers: {"Content-Type": "application/json"},
+                      body: body,
+                    );
+                    if (response.statusCode == 200) {
+                      _loadTasks();
+                      Navigator.pop(context);
+                    }
+                  }
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.green[400],
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                ),
+                child: Text(existingTask != null ? 'Lưu thay đổi' : 'Thêm',
+                    style: const TextStyle(color: Colors.white)),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _deleteTask(Task task) async {
+    final url = Uri.parse("http://${_getHost()}:5000/care_logs/${task.id}");
+    final response = await http.delete(url);
+    if (response.statusCode == 200) {
+      _loadTasks();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    // Lọc và sắp xếp entries dựa trên tìm kiếm
-    final filteredEntries = entries
-        .where((entry) => entry.tasks.any((task) {
-              final query = searchQuery.toLowerCase();
-              return task.title.toLowerCase().contains(query) ||
-                  task.note.toLowerCase().contains(query) ||
-                  "${task.date.day}/${task.date.month}/${task.date.year}".contains(query);
-            }))
+    final filteredTasks = tasks
+        .where((task) =>
+            task.title.toLowerCase().contains(searchQuery.toLowerCase()) ||
+            task.note.toLowerCase().contains(searchQuery.toLowerCase()) ||
+            task.date.contains(searchQuery))
         .toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
+      ..sort((a, b) => DateTime.parse(b.date.split('/').reversed.join('-'))
+          .compareTo(DateTime.parse(a.date.split('/').reversed.join('-'))));
 
     return Scaffold(
-      backgroundColor: const Color.fromARGB(255, 233, 240, 233), 
+      backgroundColor: const Color.fromARGB(255, 233, 240, 233),
       appBar: AppBar(
         title: const Text(
           'Sổ Nhật Ký',
-          style: TextStyle(fontWeight: FontWeight.w800, color: Color.fromARGB(255, 35, 85, 36)), 
+          style: TextStyle(
+              fontWeight: FontWeight.w800, color: Color.fromARGB(255, 35, 85, 36)),
         ),
         backgroundColor: Colors.white,
         foregroundColor: Colors.green[800],
         elevation: 0,
-        shape: null,
         actions: [
           ElevatedButton.icon(
-            onPressed: () => _showAddTaskDialog(context),
+            onPressed: () => _addOrEditTask(),
             icon: const Icon(Icons.add, color: Colors.white),
             label: const Text("Thêm hoạt động", style: TextStyle(color: Colors.white)),
             style: ElevatedButton.styleFrom(
@@ -96,262 +289,96 @@ class _DiaryPageState extends State<DiaryPage> {
             ),
           ),
           Expanded(
-            child: filteredEntries.isEmpty
-                ? Center(
-                    child: Text(
-                      entries.isEmpty ? 'Nhật ký rỗng' : 'Không tìm thấy kết quả',
-                      style: TextStyle(fontSize: 20, color: Colors.green[300], fontWeight: FontWeight.w500),
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    itemCount: filteredEntries.length,
-                    itemBuilder: (context, index) {
-                      final entry = filteredEntries[index];
-                      final filteredTasks = entry.tasks.where((task) {
-                        final query = searchQuery.toLowerCase();
-                        return task.title.toLowerCase().contains(query) ||
-                            task.note.toLowerCase().contains(query) ||
-                            "${task.date.day}/${task.date.month}/${task.date.year}".contains(query);
-                      }).toList();
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ...filteredTasks.map((task) => _taskItem(entry, task)).toList(),
-                        ],
-                      );
-                    },
-                  ),
+            child: isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : filteredTasks.isEmpty
+                    ? Center(
+                        child: Text(
+                          tasks.isEmpty ? 'Nhật ký rỗng' : 'Không tìm thấy kết quả',
+                          style: TextStyle(
+                              fontSize: 20,
+                              color: Colors.green[300],
+                              fontWeight: FontWeight.w500),
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        itemCount: filteredTasks.length,
+                        itemBuilder: (context, index) {
+                          final task = filteredTasks[index];
+                          return Card(
+                            margin: const EdgeInsets.symmetric(vertical: 8),
+                            elevation: 2,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16)),
+                            color: Colors.green[100],
+                            child: Padding(
+                              padding: const EdgeInsets.all(12.0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          task.title,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 16,
+                                            color: Colors.green[900],
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        _dateFormatter.format(
+                                          DateTime.parse(task.date.split('/').reversed.join('-'))
+                                        ),
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w500,
+                                          fontSize: 14,
+                                          color: Colors.green[700],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  if (task.note.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                          left: 8.0, top: 4.0),
+                                      child: Text(
+                                        "Chi tiết: ${task.note}",
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w500,
+                                          fontSize: 14,
+                                          color: Colors.green[800],
+                                        ),
+                                      ),
+                                    ),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      IconButton(
+                                        icon: Icon(Icons.edit,
+                                            color: Colors.blue[400]),
+                                        onPressed: () =>
+                                            _addOrEditTask(existingTask: task),
+                                      ),
+                                      IconButton(
+                                        icon: Icon(Icons.delete,
+                                            color: Colors.red[400]),
+                                        onPressed: () => _deleteTask(task),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _taskItem(DiaryEntry entry, Task task) {
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      color: Colors.green[100],
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    task.title,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 16,
-                      color: Colors.green[900],
-                    ),
-                  ),
-                ),
-                Text(
-                  "${task.date.day}/${task.date.month}/${task.date.year}",
-                  style: TextStyle(
-                    fontWeight: FontWeight.w500,
-                    fontSize: 14,
-                    color: Colors.green[700],
-                  ),
-                ),
-              ],
-            ),
-            if (task.note.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(left: 8.0, top: 4.0),
-                child: Text(
-                  "Chi tiết: ${task.note}",
-                  style: TextStyle(
-                    fontWeight: FontWeight.w500, 
-                    fontSize: 14,
-                    color: Colors.green[800], 
-                  ),
-                ),
-              ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                IconButton(
-                  icon: Icon(Icons.edit, color: Colors.blue[400]),
-                  onPressed: () => _showEditTaskDialog(context, entry, task),
-                ),
-                IconButton(
-                  icon: Icon(Icons.delete, color: Colors.red[400]),
-                  onPressed: () {
-                    setState(() {
-                      entry.tasks.remove(task);
-                      if (entry.tasks.isEmpty) {
-                        entries.remove(entry);
-                      }
-                    });
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showAddTaskDialog(BuildContext context) {
-    _showTaskDialog(context, isEdit: false);
-  }
-
-  void _showEditTaskDialog(BuildContext context, DiaryEntry entry, Task existingTask) {
-    _showTaskDialog(context, isEdit: true, existingEntry: entry, existingTask: existingTask);
-  }
-
-  void _showTaskDialog(BuildContext context,
-      {required bool isEdit, DiaryEntry? existingEntry, Task? existingTask}) {
-    final TextEditingController titleController = TextEditingController(text: isEdit ? existingTask?.title : '');
-    final TextEditingController noteController = TextEditingController(text: isEdit ? existingTask?.note : '');
-    DateTime selectedDate = isEdit ? existingEntry!.date : DateTime.now();
-
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return StatefulBuilder(
-          builder: (context, setStateDialog) {
-            return AlertDialog(
-              title: Text(
-                isEdit ? 'Sửa Hoạt Động' : 'Thêm Hoạt Động Mới',
-                style: TextStyle(color: Colors.green[800]),
-              ),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              backgroundColor: Colors.grey[200], 
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: () async {
-                        final DateTime? picked = await showDatePicker(
-                          context: context,
-                          initialDate: selectedDate,
-                          firstDate: DateTime(2000),
-                          lastDate: DateTime(2100),
-                        );
-                        if (picked != null) {
-                          setStateDialog(() => selectedDate = picked);
-                        }
-                      },
-                      icon: Icon(Icons.calendar_today, color: Colors.white),
-                      label: Text(
-                        'Ngày: ${selectedDate.day}/${selectedDate.month}/${selectedDate.year}',
-                        style: const TextStyle(color: Colors.white),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green[400],
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: titleController,
-                      decoration: InputDecoration(
-                        labelText: 'Tiêu đề',
-                        labelStyle: TextStyle(color: Colors.green[600]),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: Colors.green[400]!),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: noteController,
-                      decoration: InputDecoration(
-                        labelText: 'Chi tiết',
-                        labelStyle: TextStyle(color: Colors.green[600]),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: Colors.green[400]!),
-                        ),
-                      ),
-                      maxLines: 3,
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text('Hủy', style: TextStyle(color: Colors.red[400])),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    if (titleController.text.isNotEmpty) {
-                      final newTask = Task(
-                        title: titleController.text,
-                        note: noteController.text,
-                        date: selectedDate,
-                      );
-                      setState(() {
-                        if (isEdit && existingEntry != null && existingTask != null) {
-                          final index = existingEntry.tasks.indexOf(existingTask);
-                          if (index != -1) {
-                            existingEntry.tasks[index] = newTask;
-                            if (existingEntry.date != selectedDate) {
-                              existingEntry.tasks.removeAt(index);
-                              if (existingEntry.tasks.isEmpty) {
-                                entries.remove(existingEntry);
-                              }
-                              final normalizedDate =
-                                  DateTime(selectedDate.year, selectedDate.month, selectedDate.day);
-                              var targetEntry = entries.firstWhere(
-                                (e) =>
-                                    e.date.year == normalizedDate.year &&
-                                    e.date.month == normalizedDate.month &&
-                                    e.date.day == normalizedDate.day,
-                                orElse: () {
-                                  final newEntry = DiaryEntry(date: normalizedDate, tasks: []);
-                                  entries.add(newEntry);
-                                  return newEntry;
-                                },
-                              );
-                              targetEntry.tasks.add(newTask);
-                            }
-                          }
-                        } else {
-                          final normalizedDate =
-                              DateTime(selectedDate.year, selectedDate.month, selectedDate.day);
-                          var targetEntry = entries.firstWhere(
-                            (e) =>
-                                e.date.year == normalizedDate.year &&
-                                e.date.month == normalizedDate.month &&
-                                e.date.day == normalizedDate.day,
-                            orElse: () {
-                              final newEntry = DiaryEntry(date: normalizedDate, tasks: []);
-                              entries.add(newEntry);
-                              return newEntry;
-                            },
-                          );
-                          targetEntry.tasks.add(newTask);
-                          searchQuery = ''; 
-                        }
-                      });
-                      Navigator.of(context).pop();
-                    }
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green[400],
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  ),
-                  child: Text(isEdit ? 'Lưu thay đổi' : 'Thêm', style: const TextStyle(color: Colors.white)),
-                ),
-              ],
-            );
-          },
-        );
-      },
     );
   }
 }

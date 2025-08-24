@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LoPage extends StatefulWidget {
   const LoPage({super.key});
@@ -8,10 +12,14 @@ class LoPage extends StatefulWidget {
 }
 
 class _LoPageState extends State<LoPage> {
-  // Danh sách các lô
   List<Map<String, dynamic>> lots = [];
 
-  // Hàm format ngày
+  @override
+  void initState() {
+    super.initState();
+    _loadLotsFromServer();
+  }
+
   String _formatDate(DateTime date) {
     final day = date.day.toString().padLeft(2, '0');
     final month = date.month.toString().padLeft(2, '0');
@@ -19,16 +27,82 @@ class _LoPageState extends State<LoPage> {
     return '$day/$month/$year';
   }
 
-  // Hàm kiểm tra dữ liệu đầu vào
   bool _validateInput(Map<String, dynamic> lot) {
     return lot['name']?.isNotEmpty == true &&
-           lot['date_planted']?.isNotEmpty == true &&
-           lot['tree_count'] > 0 &&
-           lot['variety']?.isNotEmpty == true &&
-           lot['status']?.isNotEmpty == true;
+        lot['date_planted']?.isNotEmpty == true &&
+        lot['tree_count'] > 0 &&
+        lot['variety']?.isNotEmpty == true &&
+        lot['status']?.isNotEmpty == true;
   }
 
-  // Hàm mở form thêm lô
+  String _getHost() {
+    if (kIsWeb) return 'localhost';
+    return '10.0.2.2';
+  }
+
+  Future<void> _loadLotsFromServer() async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getString('user_id');
+    if (userId == null) return;
+
+    final url = Uri.parse("http://${_getHost()}:5000/plots/$userId");
+    try {
+      final response = await http.get(url);
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        setState(() {
+          lots = List<Map<String, dynamic>>.from(data['plots']);
+        });
+      } else {
+        print("Lỗi load lots: ${response.body}");
+      }
+    } catch (e) {
+      print("Lỗi kết nối server: $e");
+    }
+  }
+
+  Future<bool> _createLotOnServer(Map<String, dynamic> lot) async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getString('user_id');
+    if (userId == null) return false;
+
+    final url = Uri.parse("http://${_getHost()}:5000/plots");
+    final body = {
+      "user_id": userId,
+      "name": lot['name'],
+      "date_planted": lot['date_planted'],
+      "expected_harvest": lot['expected_harvest'] ?? "",
+      "tree_count": lot['tree_count'],
+      "variety": lot['variety'],
+      "status": lot['status'],
+    };
+
+    try {
+      final response = await http.post(
+        url,
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode(body),
+      );
+      if (response.statusCode == 201) return true;
+      print("Lỗi khi thêm lô: ${response.body}");
+      return false;
+    } catch (e) {
+      print("Lỗi kết nối server: $e");
+      return false;
+    }
+  }
+
+  Future<bool> _deleteLotFromServer(String plotId) async {
+    final url = Uri.parse("http://${_getHost()}:5000/plots/$plotId");
+    try {
+      final response = await http.delete(url);
+      return response.statusCode == 200;
+    } catch (e) {
+      print("Lỗi khi xóa lô: $e");
+      return false;
+    }
+  }
+
   void _showAddLotForm(BuildContext context) {
     final TextEditingController nameController = TextEditingController();
     final TextEditingController datePlantedController = TextEditingController();
@@ -62,28 +136,20 @@ class _LoPageState extends State<LoPage> {
                   ),
                 ),
                 const SizedBox(height: 20),
-
                 TextField(
                   controller: nameController,
                   decoration: const InputDecoration(
                     labelText: "Tên lô",
                     border: OutlineInputBorder(),
-                    errorBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: Colors.red),
-                    ),
                   ),
                 ),
                 const SizedBox(height: 15),
-
                 TextField(
                   controller: datePlantedController,
                   readOnly: true,
                   decoration: const InputDecoration(
                     labelText: "Ngày vào (dd/MM/yyyy)",
                     border: OutlineInputBorder(),
-                    errorBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: Colors.red),
-                    ),
                   ),
                   onTap: () async {
                     final now = DateTime.now();
@@ -99,61 +165,41 @@ class _LoPageState extends State<LoPage> {
                   },
                 ),
                 const SizedBox(height: 15),
-
                 TextField(
                   controller: treeCountController,
                   decoration: const InputDecoration(
                     labelText: "Số lượng cây",
                     border: OutlineInputBorder(),
-                    errorBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: Colors.red),
-                    ),
                   ),
                   keyboardType: TextInputType.number,
                 ),
                 const SizedBox(height: 15),
-
                 TextField(
                   controller: varietyController,
                   decoration: const InputDecoration(
                     labelText: "Loại giống",
                     border: OutlineInputBorder(),
-                    errorBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: Colors.red),
-                    ),
                   ),
                 ),
                 const SizedBox(height: 15),
-
                 TextField(
                   controller: statusController,
                   decoration: const InputDecoration(
                     labelText: "Trạng thái",
                     border: OutlineInputBorder(),
-                    errorBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: Colors.red),
-                    ),
                   ),
                 ),
                 const SizedBox(height: 20),
-
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.grey,
                           padding: const EdgeInsets.symmetric(vertical: 15),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
                         ),
                         onPressed: () => Navigator.pop(context),
-                        child: const Text(
-                          "Hủy",
-                          style: TextStyle(fontSize: 16, color: Colors.white),
-                        ),
+                        child: const Text("Hủy"),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -162,11 +208,8 @@ class _LoPageState extends State<LoPage> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.green,
                           padding: const EdgeInsets.symmetric(vertical: 15),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
                         ),
-                        onPressed: () {
+                        onPressed: () async {
                           final newLot = {
                             "name": nameController.text,
                             "date_planted": datePlantedController.text,
@@ -176,16 +219,26 @@ class _LoPageState extends State<LoPage> {
                           };
 
                           if (_validateInput(newLot)) {
-                            setState(() {
-                              lots.add(newLot);
-                            });
-                            Navigator.pop(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text("Thêm lô thành công!"),
-                                backgroundColor: Colors.green,
-                              ),
-                            );
+                            bool success = await _createLotOnServer(newLot);
+                            if (success) {
+                              setState(() {
+                                lots.add(newLot);
+                              });
+                              Navigator.pop(context);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text("Thêm lô thành công!"),
+                                  backgroundColor: Colors.green,
+                                ),
+                              );
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text("Lỗi khi thêm lô trên server!"),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
                           } else {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
@@ -195,10 +248,7 @@ class _LoPageState extends State<LoPage> {
                             );
                           }
                         },
-                        child: const Text(
-                          "Lưu thông tin",
-                          style: TextStyle(fontSize: 16, color: Colors.white),
-                        ),
+                        child: const Text("Lưu thông tin"),
                       ),
                     ),
                   ],
@@ -212,50 +262,40 @@ class _LoPageState extends State<LoPage> {
     );
   }
 
-  // Giao diện hiển thị danh sách lô
   Widget _buildLotCard(Map<String, dynamic> lot, int index) {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-      elevation: 3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(15.0),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: ListTile(
+        title: Text(lot["name"], style: const TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    lot["name"],
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Text("Ngày vào: ${lot["date_planted"]}"),
-                  Text("Số lượng cây: ${lot["tree_count"]}"),
-                  Text("Loại giống: ${lot["variety"]}"),
-                  Text("Trạng thái: ${lot["status"]}"),
-                ],
-              ),
-            ),
-            IconButton(
-              icon: const Icon(Icons.delete, color: Colors.red),
-              onPressed: () {
-                setState(() {
-                  lots.removeAt(index);
-                });
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text("Xóa lô thành công!"),
-                    backgroundColor: Colors.red,
-                  ),
-                );
-              },
-              tooltip: 'Xóa lô',
-            ),
+            Text("Ngày vào: ${lot["date_planted"]}"),
+            Text("Số lượng cây: ${lot["tree_count"]}"),
+            Text("Loại giống: ${lot["variety"]}"),
+            Text("Trạng thái: ${lot["status"]}"),
           ],
         ),
+        trailing: IconButton(
+          icon: const Icon(Icons.delete, color: Colors.red),
+          onPressed: () async {
+            String plotId = lot["_id"] ?? ""; 
+            bool success = await _deleteLotFromServer(plotId);
+            if (success) {
+              setState(() {
+                lots.removeAt(index);
+              });
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text("Xóa lô thành công"), backgroundColor: Colors.red),
+              );
+            }
+          },
+        ),
+        onTap: () async {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString('selected_plot_id', lot["_id"] ?? "");
+          Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+        },
       ),
     );
   }
@@ -269,9 +309,7 @@ class _LoPageState extends State<LoPage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.home),
-            onPressed: () {
-              Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
-            },
+            onPressed: () => Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false),
             tooltip: 'Về trang chủ',
           ),
         ],
