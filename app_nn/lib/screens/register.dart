@@ -1,3 +1,4 @@
+// RegisterPage.dart
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -15,9 +16,9 @@ class _RegisterPageState extends State<RegisterPage> {
   bool _isLoading = false;
 
   Future<void> _registerUser() async {
-    final String username = _usernameController.text.trim();
-    final String email = _emailController.text.trim();
-    final String password = _passwordController.text.trim();
+    final username = _usernameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
 
     if (username.isEmpty || email.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -29,14 +30,8 @@ class _RegisterPageState extends State<RegisterPage> {
     setState(() => _isLoading = true);
 
     try {
-      // Sử dụng host nhất quán (10.0.2.2 cho Emulator, 192.168.1.4 cho thiết bị thật)
-      final String host = kIsWeb ? 'localhost' : '192.168.1.4'; // Thay '192.168.1.4' bằng '10.0.2.2' nếu dùng Emulator
-      final String apiUrl = 'http://$host:5000/register';
-
-      print("Sending username: '$username'"); // Log dữ liệu gửi
-      print("Sending email: '$email'");
-      print("Sending password: '$password'");
-      print("Calling URL: $apiUrl");
+      final host = kIsWeb ? 'localhost' : '10.0.2.2';
+      final apiUrl = 'http://$host:5000/register';
 
       final response = await http.post(
         Uri.parse(apiUrl),
@@ -48,23 +43,18 @@ class _RegisterPageState extends State<RegisterPage> {
         }),
       );
 
-      print("Response status: ${response.statusCode}");
-      print("Response body: ${response.body}");
-
+      final data = jsonDecode(response.body);
       if (response.statusCode == 201) {
-        var data = jsonDecode(response.body);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(data['message'] ?? "Đăng ký thành công")),
         );
         Navigator.pop(context);
       } else {
-        var data = jsonDecode(response.body);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(data['error'] ?? 'Lỗi: ${response.statusCode}')),
+          SnackBar(content: Text(data['error'] ?? "Lỗi: ${response.statusCode}")),
         );
       }
     } catch (e) {
-      print("Lỗi chi tiết: $e");
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text("Không thể kết nối tới server: $e")),
       );
@@ -85,105 +75,37 @@ class _RegisterPageState extends State<RegisterPage> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black12,
-                  blurRadius: 8,
-                  offset: Offset(0, 4),
-                )
-              ],
+              boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 4))],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Align(
                   alignment: Alignment.topRight,
-                  child: GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: Icon(Icons.close, size: 24),
-                  ),
+                  child: GestureDetector(onTap: () => Navigator.pop(context), child: Icon(Icons.close)),
                 ),
                 SizedBox(height: 8),
-                Text(
-                  "Đăng Ký",
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                ),
+                Text("Đăng Ký", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                 SizedBox(height: 16),
-                Text(
-                  "Tạo Tài Khoản Mới",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-                ),
-                Text(
-                  "Điền thông tin để đăng ký",
-                  style: TextStyle(fontSize: 13, color: Colors.grey[600]),
-                  textAlign: TextAlign.center,
-                ),
-                SizedBox(height: 20),
-                TextField(
-                  controller: _usernameController,
-                  decoration: InputDecoration(
-                    labelText: "Tên người dùng",
-                    hintText: "Tên của bạn",
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                ),
+                TextField(controller: _usernameController, decoration: InputDecoration(labelText: "Tên người dùng", border: OutlineInputBorder())),
                 SizedBox(height: 16),
-                TextField(
-                  controller: _emailController,
-                  decoration: InputDecoration(
-                    labelText: "Email",
-                    hintText: "email@example.com",
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                ),
+                TextField(controller: _emailController, decoration: InputDecoration(labelText: "Email", border: OutlineInputBorder())),
                 SizedBox(height: 16),
-                TextField(
-                  controller: _passwordController,
-                  obscureText: true,
-                  decoration: InputDecoration(
-                    labelText: "Mật khẩu",
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                ),
+                TextField(controller: _passwordController, obscureText: true, decoration: InputDecoration(labelText: "Mật khẩu", border: OutlineInputBorder())),
                 SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
                   height: 48,
                   child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
                     onPressed: _isLoading ? null : _registerUser,
-                    child: _isLoading
-                        ? CircularProgressIndicator(color: Colors.white)
-                        : Text(
-                            "Đăng Ký",
-                            style: TextStyle(color: Colors.white, fontSize: 16),
-                          ),
+                    child: _isLoading ? CircularProgressIndicator(color: Colors.white) : Text("Đăng Ký"),
                   ),
                 ),
                 SizedBox(height: 12),
                 GestureDetector(
-                  onTap: () {
-                    Navigator.pop(context);
-                  },
-                  child: Text(
-                    "Đã có tài khoản? Đăng nhập",
-                    style: TextStyle(
-                      color: Colors.green,
-                      decoration: TextDecoration.underline,
-                    ),
-                  ),
-                )
+                  onTap: () => Navigator.pop(context),
+                  child: Text("Đã có tài khoản? Đăng nhập", style: TextStyle(color: Colors.green, decoration: TextDecoration.underline)),
+                ),
               ],
             ),
           ),
