@@ -312,10 +312,69 @@ def update_care_log(log_id):
     except Exception as e:
         return json_utf8({"error": str(e)}, 500)
 
+# lấy tất cả nhật kí 
 @app.route("/care_logs/<plot_id>", methods=["GET"])
 def get_care_logs(plot_id):
     try:
         logs = care_logs_col.find({"plot_id": ObjectId(plot_id)})
+        result = []
+        for log in logs:
+            result.append({
+                "id": str(log["_id"]),
+                "plot_id": str(log["plot_id"]),
+                "date": log.get("date"),
+                "activity": log.get("activity"),
+                "detail": log.get("detail")
+            })
+
+        return json_utf8({"care_logs": result}, 200)
+
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+    
+# Lấy tất cả care logs của 1 lô theo ngày
+@app.route("/care_logs/<plot_id>/by_date", methods=["GET"])
+def get_care_logs_by_date(plot_id):
+    try:
+        log_date = request.args.get("date")  # lấy từ query param ?date=21/08/2025
+
+        if not log_date:
+            return json_utf8({"error": "Missing date"}, 400)
+
+        logs = care_logs_col.find({
+            "plot_id": ObjectId(plot_id),
+            "date": log_date
+        })
+
+        result = []
+        for log in logs:
+            result.append({
+                "id": str(log["_id"]),
+                "plot_id": str(log["plot_id"]),
+                "date": log.get("date"),
+                "activity": log.get("activity"),
+                "detail": log.get("detail")
+            })
+
+        return json_utf8({"care_logs": result}, 200)
+
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+    
+# tìm kiếm activity theo keyword
+@app.route("/care_logs/<plot_id>/search", methods=["GET"])
+def search_care_logs(plot_id):
+    try:
+        keyword = request.args.get("keyword")
+        if not keyword:
+            return json_utf8({"error": "Missing keyword"}, 400)
+
+        # Tìm kiếm không phân biệt hoa/thường bằng regex
+        logs = care_logs_col.find({
+            "plot_id": ObjectId(plot_id),
+            "activity": {"$regex": keyword, "$options": "i"}
+        })
+
         result = []
         for log in logs:
             result.append({
