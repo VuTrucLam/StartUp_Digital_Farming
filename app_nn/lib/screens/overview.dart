@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../screens/environment_chart.dart';
+import 'forecast_advice_calendar.dart';
 
 class OverviewScreen extends StatelessWidget {
   const OverviewScreen({super.key});
@@ -221,60 +222,7 @@ class OverviewScreen extends StatelessWidget {
             SizedBox(height: 16),
 
             // Forecast & Advice Section
-            Container(
-              padding: EdgeInsets.all(16.0),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12.0),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.grey.withOpacity(0.2),
-                    spreadRadius: 2,
-                    blurRadius: 5,
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.trending_up, color: Colors.orange, size: 24),
-                      SizedBox(width: 8),
-                      Text(
-                        'Dự Đoán & Khuyên Nghị',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.orange,
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 16),
-                  _buildAdviceCard(
-                    'Ngày hái tiếp theo',
-                    '15/12/2025',
-                    'Độ ẩm đất phù hợp',
-                    color: Colors.blue[50],
-                  ),
-                  SizedBox(height: 16),
-                  _buildAdviceCard(
-                    'Dự đoán tăng trưởng',
-                    'Tốc độ tăng trưởng: +15% so với tháng trước',
-                    'Số cây ổn định',
-                    color: Colors.green[100],
-                  ),
-                  SizedBox(height: 16),
-                  _buildAdviceCard(
-                    'Cảnh báo thời tiết',
-                    'Dự báo mưa lớn trong 3 ngày tới',
-                    'Cân nhắc thoát nước',
-                    color: Colors.yellow[100],
-                  ),
-                ],
-              ),
-            ),
+             const ForecastAdviceCalendar(),
           ],
         ),
       ),
