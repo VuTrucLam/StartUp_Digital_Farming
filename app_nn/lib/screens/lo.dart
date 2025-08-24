@@ -141,6 +141,7 @@ class _LoPageState extends State<LoPage> {
                           SnackBar(content: Text('Đã lưu $crop - Lô $lot')), 
                         );
                         Navigator.pop(ctx);
+                        Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
                       }
                     },
                   ),
