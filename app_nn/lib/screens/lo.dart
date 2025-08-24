@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Trang Lô: Hiển thị 3 khối (Cà phê, Sầu riêng, Mắc ca)
-/// mỗi khối có các nút Lô A/B/C/D. Khi bấm vào sẽ mở form
-/// nhập "Ngày vào bầu" và "Số lượng" (bottom sheet).
 class LoPage extends StatefulWidget {
   const LoPage({super.key});
 
@@ -11,233 +8,287 @@ class LoPage extends StatefulWidget {
 }
 
 class _LoPageState extends State<LoPage> {
-  // Danh sách cây trồng + màu
-  final List<_Crop> crops = const [
-    _Crop(name: 'Cà phê', color: Color(0xFF22C55E)), // xanh lá
-    _Crop(name: 'Sầu riêng', color: Color(0xFFF59E0B)), // vàng/amber
-    _Crop(name: 'Mắc ca', color: Color(0xFF3B82F6)), // xanh dương
-  ];
+  // Danh sách các lô
+  List<Map<String, dynamic>> lots = [];
 
-  final List<String> lots = const ['A', 'B', 'C', 'D'];
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF3F4F6),
-      appBar: AppBar(
-        title: const Text('Quản lý lô'),
-        backgroundColor: const Color(0xFF16A34A),
-        centerTitle: true,
-        elevation: 2,
-      ),
-      body: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: crops.length,
-        itemBuilder: (context, index) {
-          final crop = crops[index];
-          return _CropCard(
-            crop: crop,
-            lots: lots,
-            onTapLot: (lot) => _openForm(context, crop.name, lot),
-          );
-        },
-      ),
-    );
+  // Hàm format ngày
+  String _formatDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final year = date.year.toString();
+    return '$day/$month/$year';
   }
 
-  Future<void> _openForm(BuildContext context, String crop, String lot) async {
-    final dateCtr = TextEditingController();
-    final qtyCtr = TextEditingController();
-    final formKey = GlobalKey<FormState>();
+  // Hàm kiểm tra dữ liệu đầu vào
+  bool _validateInput(Map<String, dynamic> lot) {
+    return lot['name']?.isNotEmpty == true &&
+           lot['date_planted']?.isNotEmpty == true &&
+           lot['tree_count'] > 0 &&
+           lot['variety']?.isNotEmpty == true &&
+           lot['status']?.isNotEmpty == true;
+  }
 
-    await showModalBottomSheet(
+  // Hàm mở form thêm lô
+  void _showAddLotForm(BuildContext context) {
+    final TextEditingController nameController = TextEditingController();
+    final TextEditingController datePlantedController = TextEditingController();
+    final TextEditingController treeCountController = TextEditingController();
+    final TextEditingController varietyController = TextEditingController();
+    final TextEditingController statusController = TextEditingController();
+
+    showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(25.0)),
       ),
-      builder: (ctx) {
+      builder: (context) {
         return Padding(
           padding: EdgeInsets.only(
-            left: 16,
-            right: 16,
-            top: 16,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+            left: 20,
+            right: 20,
+            top: 25,
           ),
-          child: Form(
-            key: formKey,
+          child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Nhập thông tin: $crop - Lô $lot',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
+                const Center(
+                  child: Text(
+                    "Thêm Lô Mới",
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
                 ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: dateCtr,
+                const SizedBox(height: 20),
+
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(
+                    labelText: "Tên lô",
+                    border: OutlineInputBorder(),
+                    errorBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Colors.red),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 15),
+
+                TextField(
+                  controller: datePlantedController,
                   readOnly: true,
                   decoration: const InputDecoration(
-                    labelText: 'Ngày vào bầu',
-                    hintText: 'Chọn ngày',
+                    labelText: "Ngày vào (dd/MM/yyyy)",
                     border: OutlineInputBorder(),
+                    errorBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Colors.red),
+                    ),
                   ),
                   onTap: () async {
                     final now = DateTime.now();
                     final picked = await showDatePicker(
-                      context: ctx,
+                      context: context,
                       initialDate: now,
                       firstDate: DateTime(now.year - 5),
                       lastDate: DateTime(now.year + 5),
                     );
                     if (picked != null) {
-                      dateCtr.text = _formatDate(picked);
+                      datePlantedController.text = _formatDate(picked);
                     }
                   },
-                  validator: (v) => (v == null || v.isEmpty) ? 'Vui lòng chọn ngày' : null,
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: qtyCtr,
-                  keyboardType: TextInputType.number,
+                const SizedBox(height: 15),
+
+                TextField(
+                  controller: treeCountController,
                   decoration: const InputDecoration(
-                    labelText: 'Số lượng',
-                    hintText: 'Nhập số lượng',
+                    labelText: "Số lượng cây",
                     border: OutlineInputBorder(),
+                    errorBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Colors.red),
+                    ),
                   ),
-                  validator: (v) {
-                    if (v == null || v.isEmpty) return 'Vui lòng nhập số lượng';
-                    final n = int.tryParse(v);
-                    if (n == null || n <= 0) return 'Số lượng phải là số > 0';
-                    return null;
-                  },
+                  keyboardType: TextInputType.number,
                 ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    icon: const Icon(Icons.save),
-                    label: const Text('Lưu'),
-                    onPressed: () {
-                      if (formKey.currentState?.validate() ?? false) {
-                        // TODO: Gửi dữ liệu lên API/DB tại đây
-                        debugPrint('Lưu: crop=$crop lot=$lot date=${dateCtr.text} qty=${qtyCtr.text}');
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Đã lưu $crop - Lô $lot')), 
-                        );
-                        Navigator.pop(ctx);
-                        Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
-                      }
-                    },
+                const SizedBox(height: 15),
+
+                TextField(
+                  controller: varietyController,
+                  decoration: const InputDecoration(
+                    labelText: "Loại giống",
+                    border: OutlineInputBorder(),
+                    errorBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Colors.red),
+                    ),
                   ),
                 ),
+                const SizedBox(height: 15),
+
+                TextField(
+                  controller: statusController,
+                  decoration: const InputDecoration(
+                    labelText: "Trạng thái",
+                    border: OutlineInputBorder(),
+                    errorBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Colors.red),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.grey,
+                          padding: const EdgeInsets.symmetric(vertical: 15),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text(
+                          "Hủy",
+                          style: TextStyle(fontSize: 16, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.green,
+                          padding: const EdgeInsets.symmetric(vertical: 15),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: () {
+                          final newLot = {
+                            "name": nameController.text,
+                            "date_planted": datePlantedController.text,
+                            "tree_count": int.tryParse(treeCountController.text) ?? 0,
+                            "variety": varietyController.text,
+                            "status": statusController.text,
+                          };
+
+                          if (_validateInput(newLot)) {
+                            setState(() {
+                              lots.add(newLot);
+                            });
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text("Thêm lô thành công!"),
+                                backgroundColor: Colors.green,
+                              ),
+                            );
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text("Vui lòng điền đầy đủ thông tin hợp lệ!"),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
+                        },
+                        child: const Text(
+                          "Lưu thông tin",
+                          style: TextStyle(fontSize: 16, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
               ],
             ),
           ),
         );
       },
     );
-
-    dateCtr.dispose();
-    qtyCtr.dispose();
   }
 
-  String _formatDate(DateTime d) {
-    final dd = d.day.toString().padLeft(2, '0');
-    final mm = d.month.toString().padLeft(2, '0');
-    final yy = d.year.toString();
-    return '$dd/$mm/$yy';
-  }
-}
-
-class _CropCard extends StatelessWidget {
-  final _Crop crop;
-  final List<String> lots;
-  final ValueChanged<String> onTapLot;
-
-  const _CropCard({
-    required this.crop,
-    required this.lots,
-    required this.onTapLot,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: crop.color,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black26,
-            offset: Offset(0, 6),
-            blurRadius: 12,
-          ),
-        ],
-      ),
+  // Giao diện hiển thị danh sách lô
+  Widget _buildLotCard(Map<String, dynamic> lot, int index) {
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+      elevation: 3,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.all(15.0),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              crop.name,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    lot["name"],
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Text("Ngày vào: ${lot["date_planted"]}"),
+                  Text("Số lượng cây: ${lot["tree_count"]}"),
+                  Text("Loại giống: ${lot["variety"]}"),
+                  Text("Trạng thái: ${lot["status"]}"),
+                ],
               ),
             ),
-            const SizedBox(height: 16),
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              children: lots
-                  .map(
-                    (lot) => ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: Colors.black87,
-                        elevation: 1,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: () => onTapLot(lot),
-                      child: Text('Lô $lot', style: const TextStyle(fontSize: 16)),
-                    ),
-                  )
-                  .toList(),
+            IconButton(
+              icon: const Icon(Icons.delete, color: Colors.red),
+              onPressed: () {
+                setState(() {
+                  lots.removeAt(index);
+                });
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text("Xóa lô thành công!"),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              },
+              tooltip: 'Xóa lô',
             ),
           ],
         ),
       ),
     );
   }
-}
 
-class _Crop {
-  final String name;
-  final Color color;
-  const _Crop({required this.name, required this.color});
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text("Quản lý Lô"),
+        backgroundColor: Colors.green,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.home),
+            onPressed: () {
+              Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+            },
+            tooltip: 'Về trang chủ',
+          ),
+        ],
+      ),
+      body: lots.isEmpty
+          ? const Center(child: Text("Chưa có lô nào, hãy thêm mới."))
+          : ListView.builder(
+              itemCount: lots.length,
+              itemBuilder: (context, index) {
+                return _buildLotCard(lots[index], index);
+              },
+            ),
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: Colors.green,
+        onPressed: () => _showAddLotForm(context),
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
 }

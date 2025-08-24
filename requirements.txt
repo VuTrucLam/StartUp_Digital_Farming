@@ -1,0 +1,14 @@
+flask
+flask_cors
+pymongo
+requests
+bs4
+chardet
+langchain_community
+transformers
+torch 
+torchvision 
+torchaudio
+lxml
+sentence-transformers
+faiss-cpu
