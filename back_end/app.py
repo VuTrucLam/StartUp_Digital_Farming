@@ -10,6 +10,8 @@ from crawler import get_text_from_url
 from embeddings import create_vector_store, load_vector_store, strip_html_tags
 from llm import generate_answer, MAX_TOKENS, tokenizer
 
+from bson.objectid import ObjectId 
+
 app = Flask(__name__)
 CORS(app, resources={r"/*": {"origins": "*"}})
 app.config['JSON_AS_ASCII'] = False  # giữ tiếng Việt
@@ -134,6 +136,259 @@ def ask():
         "answer": answer,
         "sources": list({(r.metadata or {}).get("source", "") for r in results})
     })
+
+users_col = db["users"]
+plots_col = db["plots"]
+care_logs_col = db["care_logs"]
+collection_col = db["collections"]
+
+from bson.objectid import ObjectId   # để xử lý _id trong MongoDB
+
+# ================== COLLECTIONS ==================
+users_col = db["lp177529"]
+plots_col = db["plots"]
+care_logs_col = db["care_logs"]
+collection_col = db["collections"]
+
+# ================== API QUẢN LÝ LÔ ==================
+
+# Tạo lô mới
+@app.route("/plots", methods=["POST"])
+def create_plot():
+    data = request.get_json(silent=True) or {}
+    user_id = data.get("user_id")
+    name = data.get("name")
+    date_planted = data.get("date_planted")
+    expected_harvest = data.get("expected_harvest")
+    tree_count = data.get("tree_count")
+    variety = data.get("variety")
+    status = data.get("status", "active")
+
+    if not user_id or not name:
+        return json_utf8({"error": "Thiếu user_id hoặc name"}, 400)
+
+    # kiểm tra user tồn tại
+    if not users_col.find_one({"_id": ObjectId(user_id)}):
+        return json_utf8({"error": "User không tồn tại"}, 404)
+
+    plot = {
+        "user_id": ObjectId(user_id),
+        "name": name,
+        "date_planted": date_planted,
+        "expected_harvest": expected_harvest,
+        "tree_count": tree_count,
+        "variety": variety,
+        "status": status
+    }
+    inserted = plots_col.insert_one(plot)
+    return json_utf8({"message": "Thêm lô thành công", "plot_id": str(inserted.inserted_id)}, 201)
+
+# Lấy tất cả lô của 1 user
+@app.route("/plots/<user_id>", methods=["GET"])
+def get_plots_by_user(user_id):
+    try:
+        # kiểm tra user có tồn tại
+        if not users_col.find_one({"_id": ObjectId(user_id)}):
+            return json_utf8({"error": "User không tồn tại"}, 404)
+
+        plots = list(plots_col.find({"user_id": ObjectId(user_id)}))
+        for plot in plots:
+            plot["_id"] = str(plot["_id"])
+            plot["user_id"] = str(plot["user_id"])
+
+        return json_utf8({"plots": plots}, 200)
+
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+
+
+# Lấy chi tiết 1 lô
+@app.route("/plot/<plot_id>", methods=["GET"])
+def get_plot_detail(plot_id):
+    try:
+        plot = plots_col.find_one({"_id": ObjectId(plot_id)})
+        if not plot:
+            return json_utf8({"error": "Plot không tồn tại"}, 404)
+
+        plot["_id"] = str(plot["_id"])
+        plot["user_id"] = str(plot["user_id"])
+        return json_utf8({"plot": plot}, 200)
+
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+
+
+# Xóa lô theo ID
+@app.route("/plots/<plot_id>", methods=["DELETE"])
+def delete_plot(plot_id):
+    try:
+        result = plots_col.delete_one({"_id": ObjectId(plot_id)})
+        if result.deleted_count == 0:
+            return json_utf8({"error": "Không tìm thấy lô để xóa"}, 404)
+
+        # Xóa kèm care_logs và collections liên quan
+        care_logs_col.delete_many({"plot_id": ObjectId(plot_id)})
+        collection_col.delete_many({"plot_id": ObjectId(plot_id)})
+
+        return json_utf8({"message": "Xóa lô thành công"})
+    except Exception as e:
+        return json_utf8({"error": f"Lỗi khi xóa lô: {str(e)}"}, 500)
+    
+
+# Thêm care log mới
+@app.route("/care_logs", methods=["POST"])
+def add_care_log():
+    data = request.get_json(silent=True) or {}
+    plot_id = data.get("plot_id")
+    date = data.get("date")
+    activity = data.get("activity")
+    detail = data.get("detail")
+
+    if not plot_id or not activity:
+        return json_utf8({"error": "Thiếu plot_id hoặc activity"}, 400)
+
+    # kiểm tra lô tồn tại
+    if not plots_col.find_one({"_id": ObjectId(plot_id)}):
+        return json_utf8({"error": "Plot không tồn tại"}, 404)
+
+    log = {
+        "plot_id": ObjectId(plot_id),
+        "date": date,
+        "activity": activity,
+        "detail": detail
+    }
+
+    inserted = care_logs_col.insert_one(log)
+    return json_utf8({
+        "message": "Thêm care log thành công",
+        "log_id": str(inserted.inserted_id)
+    }, 201)
+
+# Xóa care log theo ID
+@app.route("/care_logs/<log_id>", methods=["DELETE"])
+def delete_care_log(log_id):
+    try:
+        result = care_logs_col.delete_one({"_id": ObjectId(log_id)})
+        if result.deleted_count == 0:
+            return json_utf8({"error": "Care log không tồn tại"}, 404)
+
+        return json_utf8({"message": "Xóa care log thành công"}, 200)
+
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+    
+# Sửa care log
+@app.route("/care_logs/<log_id>", methods=["PUT"])
+def update_care_log(log_id):
+    data = request.get_json(silent=True) or {}
+
+    try:
+        # Tìm care log hiện có
+        existing_log = care_logs_col.find_one({"_id": ObjectId(log_id)})
+        if not existing_log:
+            return json_utf8({"error": "Care log không tồn tại"}, 404)
+
+        # Dữ liệu update (chỉ lấy những field có trong request)
+        update_data = {}
+        for field in ["plot_id", "date", "activity", "detail"]:
+            if field in data and data[field] is not None:
+                # Nếu sửa plot_id thì convert sang ObjectId
+                if field == "plot_id":
+                    update_data[field] = ObjectId(data[field])
+                else:
+                    update_data[field] = data[field]
+
+        if not update_data:
+            return json_utf8({"message": "Không có dữ liệu để cập nhật"}, 400)
+
+        # Thực hiện update
+        care_logs_col.update_one(
+            {"_id": ObjectId(log_id)},
+            {"$set": update_data}
+        )
+
+        return json_utf8({"message": "Cập nhật care log thành công"}, 200)
+
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+
+# lấy tất cả nhật kí 
+@app.route("/care_logs/<plot_id>", methods=["GET"])
+def get_care_logs(plot_id):
+    try:
+        logs = care_logs_col.find({"plot_id": ObjectId(plot_id)})
+        result = []
+        for log in logs:
+            result.append({
+                "id": str(log["_id"]),
+                "plot_id": str(log["plot_id"]),
+                "date": log.get("date"),
+                "activity": log.get("activity"),
+                "detail": log.get("detail")
+            })
+
+        return json_utf8({"care_logs": result}, 200)
+
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+    
+# Lấy tất cả care logs của 1 lô theo ngày
+@app.route("/care_logs/<plot_id>/by_date", methods=["GET"])
+def get_care_logs_by_date(plot_id):
+    try:
+        log_date = request.args.get("date")  # lấy từ query param ?date=21/08/2025
+
+        if not log_date:
+            return json_utf8({"error": "Missing date"}, 400)
+
+        logs = care_logs_col.find({
+            "plot_id": ObjectId(plot_id),
+            "date": log_date
+        })
+
+        result = []
+        for log in logs:
+            result.append({
+                "id": str(log["_id"]),
+                "plot_id": str(log["plot_id"]),
+                "date": log.get("date"),
+                "activity": log.get("activity"),
+                "detail": log.get("detail")
+            })
+
+        return json_utf8({"care_logs": result}, 200)
+
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+    
+# tìm kiếm activity theo keyword
+@app.route("/care_logs/<plot_id>/search", methods=["GET"])
+def search_care_logs(plot_id):
+    try:
+        keyword = request.args.get("keyword")
+        if not keyword:
+            return json_utf8({"error": "Missing keyword"}, 400)
+
+        # Tìm kiếm không phân biệt hoa/thường bằng regex
+        logs = care_logs_col.find({
+            "plot_id": ObjectId(plot_id),
+            "activity": {"$regex": keyword, "$options": "i"}
+        })
+
+        result = []
+        for log in logs:
+            result.append({
+                "id": str(log["_id"]),
+                "plot_id": str(log["plot_id"]),
+                "date": log.get("date"),
+                "activity": log.get("activity"),
+                "detail": log.get("detail")
+            })
+
+        return json_utf8({"care_logs": result}, 200)
+
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)
