@@ -176,6 +176,12 @@ class _EnvironmentChartState extends State<EnvironmentChart> {
                         );
                       }).toList();
                     },
+                    tooltipPadding: EdgeInsets.all(8),
+                    tooltipMargin: 16,
+                    fitInsideHorizontally: true,
+                    fitInsideVertically: true,
+                    maxContentWidth: 150,
+                    rotateAngle: 0,
                   ),
                 ),
               ),

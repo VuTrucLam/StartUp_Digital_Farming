@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../screens/environment_chart.dart';
+import 'forecast_advice_calendar.dart';
 
 class OverviewScreen extends StatefulWidget {
   const OverviewScreen({super.key});
@@ -174,7 +175,9 @@ class _OverviewScreenState extends State<OverviewScreen> {
                           icon: Icons.thermostat,
                           label: "Nhiệt độ",
                           range: "24-28°C",
-                          initialData: [[25, 25.1, 25.2, 25.5, 25.7]],
+                          initialData: [
+                            [25, 25.1, 25.2, 25.5, 25.7],
+                          ],
                           color: Colors.red,
                         ),
                       ),
@@ -184,7 +187,9 @@ class _OverviewScreenState extends State<OverviewScreen> {
                           icon: Icons.water_drop,
                           label: "Độ ẩm",
                           range: "70-80%",
-                          initialData: [[70, 72, 74, 76, 75, 77]],
+                          initialData: [
+                            [70, 72, 74, 76, 75, 77],
+                          ],
                           color: Colors.blue,
                         ),
                       ),
@@ -198,7 +203,9 @@ class _OverviewScreenState extends State<OverviewScreen> {
                           icon: Icons.bolt,
                           label: "pH đất",
                           range: "6.0-6.5",
-                          initialData: [[6.1, 6.2, 6.3, 6.25, 6.3, 6.35]],
+                          initialData: [
+                            [6.1, 6.2, 6.3, 6.25, 6.3, 6.35],
+                          ],
                           color: Colors.green,
                         ),
                       ),
@@ -225,125 +232,8 @@ class _OverviewScreenState extends State<OverviewScreen> {
 
             SizedBox(height: 16),
 
-            // ========================== Forecast & Advice Section ==========================
-            Container(
-              padding: EdgeInsets.all(16.0),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12.0),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.grey.withOpacity(0.2),
-                    spreadRadius: 2,
-                    blurRadius: 5,
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.trending_up, color: Colors.orange, size: 24),
-                      SizedBox(width: 8),
-                      Text(
-                        'Dự Đoán & Khuyên Nghị',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.orange,
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 16),
-                  _buildAdviceCard(
-                    'Ngày hái tiếp theo',
-                    '15/12/2025',
-                    'Độ ẩm đất phù hợp',
-                    color: Colors.blue[50],
-                  ),
-                  SizedBox(height: 16),
-                  _buildAdviceCard(
-                    'Dự đoán tăng trưởng',
-                    'Tốc độ tăng trưởng: +15% so với tháng trước',
-                    'Số cây ổn định',
-                    color: Colors.green[100],
-                  ),
-                  SizedBox(height: 16),
-                  _buildAdviceCard(
-                    'Cảnh báo thời tiết',
-                    'Dự báo mưa lớn trong 3 ngày tới',
-                    'Cân nhắc thoát nước',
-                    color: Colors.yellow[100],
-                  ),
-                ],
-              ),
-            ),
-
-            SizedBox(height: 16),
-
-            // ========================== Custom Output Section ==========================
-            Container(
-              padding: EdgeInsets.all(16.0),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12.0),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.grey.withOpacity(0.2),
-                    spreadRadius: 2,
-                    blurRadius: 5,
-                  ),
-                ],
-              ),
-              child: Stack(
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.note_alt, color: Colors.green, size: 24),
-                          SizedBox(width: 8),
-                          Text(
-                            'Xuất lô',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.green[700],
-                            ),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 16),
-                      if (savedDate != null && savedQuantity != null) ...[
-                        Text("Ngày: $savedDate", style: TextStyle(fontSize: 14)),
-                        SizedBox(height: 4),
-                        Text("Số lượng: $savedQuantity",
-                            style: TextStyle(fontSize: 14)),
-                        SizedBox(height: 16),
-                        _buildStatusBar("Xuất lô", 80, 80, Colors.teal),
-                      ] else
-                        Text("Chưa có dữ liệu",
-                            style: TextStyle(color: Colors.grey)),
-                    ],
-                  ),
-
-                  // Nút tròn
-                  Positioned(
-                    top: 0,
-                    right: 0,
-                    child: FloatingActionButton(
-                      backgroundColor: Colors.green,
-                      mini: true,
-                      onPressed: () => _showInputDialog(context),
-                      child: Icon(Icons.add, color: Colors.white),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            // Forecast & Advice Section
+            const ForecastAdviceCalendar(),
           ],
         ),
       ),
