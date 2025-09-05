@@ -6,7 +6,16 @@ bs4
 chardet
 langchain_community
 transformers
+<<<<<<< HEAD
 torch torchvision torchaudio
 lxml
 sentence-transformers
 faiss-gpu
+=======
+torch 
+torchvision 
+torchaudio
+lxml
+sentence-transformers
+faiss-cpu
+>>>>>>> origin/main
