@@ -163,11 +163,6 @@ class _LoPageState extends State<LoPage> {
                       datePlantedController.text = _formatDate(picked);
                     }
                   },
-<<<<<<< HEAD
-                  validator: (v) =>
-                      (v == null || v.isEmpty) ? 'Vui lòng chọn ngày' : null,
-=======
->>>>>>> origin/main
                 ),
                 const SizedBox(height: 15),
                 TextField(
@@ -178,38 +173,12 @@ class _LoPageState extends State<LoPage> {
                   ),
                   keyboardType: TextInputType.number,
                 ),
-<<<<<<< HEAD
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    icon: const Icon(Icons.save),
-                    label: const Text('Lưu'),
-                    onPressed: () {
-                      if (formKey.currentState?.validate() ?? false) {
-                        // TODO: Gửi dữ liệu lên API/DB tại đây
-                        debugPrint(
-                          'Lưu: crop=$crop lot=$lot date=${dateCtr.text} qty=${qtyCtr.text}',
-                        );
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Đã lưu $crop - Lô $lot')),
-                        );
-                        Navigator.pop(ctx);
-                        Navigator.pushNamedAndRemoveUntil(
-                          context,
-                          '/home',
-                          (route) => false,
-                        );
-                      }
-                    },
-=======
                 const SizedBox(height: 15),
                 TextField(
                   controller: varietyController,
                   decoration: const InputDecoration(
                     labelText: "Loại giống",
                     border: OutlineInputBorder(),
->>>>>>> origin/main
                   ),
                 ),
                 const SizedBox(height: 15),
@@ -244,7 +213,8 @@ class _LoPageState extends State<LoPage> {
                           final newLot = {
                             "name": nameController.text,
                             "date_planted": datePlantedController.text,
-                            "tree_count": int.tryParse(treeCountController.text) ?? 0,
+                            "tree_count":
+                                int.tryParse(treeCountController.text) ?? 0,
                             "variety": varietyController.text,
                             "status": statusController.text,
                           };
@@ -273,7 +243,9 @@ class _LoPageState extends State<LoPage> {
                           } else {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text("Vui lòng điền đầy đủ thông tin hợp lệ!"),
+                                content: Text(
+                                  "Vui lòng điền đầy đủ thông tin hợp lệ!",
+                                ),
                                 backgroundColor: Colors.red,
                               ),
                             );
@@ -297,7 +269,10 @@ class _LoPageState extends State<LoPage> {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
       child: ListTile(
-        title: Text(lot["name"], style: const TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(
+          lot["name"],
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -310,14 +285,17 @@ class _LoPageState extends State<LoPage> {
         trailing: IconButton(
           icon: const Icon(Icons.delete, color: Colors.red),
           onPressed: () async {
-            String plotId = lot["_id"] ?? ""; 
+            String plotId = lot["_id"] ?? "";
             bool success = await _deleteLotFromServer(plotId);
             if (success) {
               setState(() {
                 lots.removeAt(index);
               });
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("Xóa lô thành công"), backgroundColor: Colors.red),
+                const SnackBar(
+                  content: Text("Xóa lô thành công"),
+                  backgroundColor: Colors.red,
+                ),
               );
             }
           },
@@ -340,7 +318,11 @@ class _LoPageState extends State<LoPage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.home),
-            onPressed: () => Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false),
+            onPressed: () => Navigator.pushNamedAndRemoveUntil(
+              context,
+              '/home',
+              (route) => false,
+            ),
             tooltip: 'Về trang chủ',
           ),
         ],
@@ -353,53 +335,11 @@ class _LoPageState extends State<LoPage> {
                 return _buildLotCard(lots[index], index);
               },
             ),
-<<<<<<< HEAD
-            const SizedBox(height: 16),
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              children: lots
-                  .map(
-                    (lot) => ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: Colors.black87,
-                        elevation: 1,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: () => onTapLot(lot),
-                      child: Text(
-                        'Lô $lot',
-                        style: const TextStyle(fontSize: 16),
-                      ),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ],
-        ),
-=======
       floatingActionButton: FloatingActionButton(
         backgroundColor: Colors.green,
         onPressed: () => _showAddLotForm(context),
         child: const Icon(Icons.add),
->>>>>>> origin/main
       ),
     );
   }
 }
-<<<<<<< HEAD
-
-class _Crop {
-  final String name;
-  final Color color;
-  const _Crop({required this.name, required this.color});
-}
-=======
->>>>>>> origin/main
