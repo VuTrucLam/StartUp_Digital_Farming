@@ -11,6 +11,9 @@ from embeddings import create_vector_store, load_vector_store, strip_html_tags
 from llm import generate_answer, MAX_TOKENS, tokenizer
 
 from bson.objectid import ObjectId 
+from datetime import datetime
+from dateutil.relativedelta import relativedelta
+from datetime import datetime, timedelta
 
 app = Flask(__name__)
 CORS(app, resources={r"/*": {"origins": "*"}})
@@ -137,13 +140,6 @@ def ask():
         "sources": list({(r.metadata or {}).get("source", "") for r in results})
     })
 
-users_col = db["users"]
-plots_col = db["plots"]
-care_logs_col = db["care_logs"]
-collection_col = db["collections"]
-
-from bson.objectid import ObjectId   # để xử lý _id trong MongoDB
-
 # ================== COLLECTIONS ==================
 users_col = db["lp177529"]
 plots_col = db["plots"]
@@ -159,17 +155,24 @@ def create_plot():
     user_id = data.get("user_id")
     name = data.get("name")
     date_planted = data.get("date_planted")
-    expected_harvest = data.get("expected_harvest")
     tree_count = data.get("tree_count")
     variety = data.get("variety")
     status = data.get("status", "active")
 
-    if not user_id or not name:
-        return json_utf8({"error": "Thiếu user_id hoặc name"}, 400)
+    if not user_id or not name or not date_planted:
+        return json_utf8({"error": "Thiếu user_id, name hoặc date_planted"}, 400)
 
     # kiểm tra user tồn tại
     if not users_col.find_one({"_id": ObjectId(user_id)}):
         return json_utf8({"error": "User không tồn tại"}, 404)
+
+    try:
+        # parse ngày trồng (ví dụ client gửi "21/08/2025")
+        planted_dt = datetime.strptime(date_planted, "%d/%m/%Y")
+        # expected_harvest = + 6 tháng
+        expected_harvest = (planted_dt + relativedelta(months=6)).strftime("%d/%m/%Y")
+    except Exception:
+        return json_utf8({"error": "Sai định dạng ngày (dùng dd/mm/yyyy)"}, 400)
 
     plot = {
         "user_id": ObjectId(user_id),
@@ -181,7 +184,11 @@ def create_plot():
         "status": status
     }
     inserted = plots_col.insert_one(plot)
-    return json_utf8({"message": "Thêm lô thành công", "plot_id": str(inserted.inserted_id)}, 201)
+    return json_utf8({
+        "message": "Thêm lô thành công",
+        "plot_id": str(inserted.inserted_id),
+        "expected_harvest": expected_harvest
+    }, 201)
 
 # Lấy tất cả lô của 1 user
 @app.route("/plots/<user_id>", methods=["GET"])
@@ -389,6 +396,75 @@ def search_care_logs(plot_id):
 
     except Exception as e:
         return json_utf8({"error": str(e)}, 500)
+    
+db = client["smart_farm"]
+suggestions = db["suggestions"]
+
+# Lấy tất cả đề xuất của 1 lô
+@app.route("/suggestions/plot/<plot_id>", methods=["GET"])
+def get_suggestions_by_plot(plot_id):
+    try:
+        plot_obj_id = ObjectId(plot_id)
+
+        docs = list(suggestions.find({"plot_id": plot_obj_id}))
+
+        result = []
+        for doc in docs:
+            result.append({
+                "id": str(doc["_id"]),
+                "rule_key": doc.get("rule_key"),
+                "message": doc.get("message"),
+                "action": doc.get("action"),
+                "priority": doc.get("priority"),
+                "created_at": doc.get("created_at").isoformat() if doc.get("created_at") else None,
+                "created_at_str": doc.get("created_at_str")
+            })
+
+        return jsonify({
+            "plot_id": plot_id,
+            "suggestions": result
+        }), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+
+# Lấy đề xuất của 1 lô theo ngày
+@app.route("/suggestions/plot/<plot_id>/date/<date_str>", methods=["GET"])
+def get_suggestions_by_plot_and_date(plot_id, date_str):
+    try:
+        plot_obj_id = ObjectId(plot_id)
+
+        # date_str dạng yyyy-mm-dd
+        query_date = datetime.strptime(date_str, "%Y-%m-%d")
+
+        start = query_date
+        end = query_date + timedelta(days=1)
+
+        docs = list(suggestions.find({
+            "plot_id": plot_obj_id,
+            "created_at": {"$gte": start, "$lt": end}
+        }))
+
+        result = []
+        for doc in docs:
+            result.append({
+                "id": str(doc["_id"]),
+                "rule_key": doc.get("rule_key"),
+                "message": doc.get("message"),
+                "action": doc.get("action"),
+                "priority": doc.get("priority"),
+                "created_at": doc.get("created_at").isoformat() if doc.get("created_at") else None,
+                "created_at_str": doc.get("created_at_str")
+            })
+
+        return jsonify({
+            "plot_id": plot_id,
+            "date": date_str,
+            "suggestions": result
+        }), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)
