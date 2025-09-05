@@ -70,7 +70,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       plotId = prefs.getString('selected_plot_id');
       _screens = [
-        OverviewScreen(),
+        OverviewScreen(plotId: plotId ?? ""),
         alike(),
         DiaryPage(plotId: plotId ?? ""),
         AlertPage(),
@@ -133,6 +133,14 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         plotId = selectedPlotId ?? "";
         _screens[2] = DiaryPage(plotId: plotId!);
+      });
+    }
+    if(index==0){
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      String? selectedPlotId = prefs.getString('selected_plot_id');
+      setState(() {
+        plotId = selectedPlotId ?? "";
+        _screens[0] = OverviewScreen(plotId: plotId!);
       });
     }
     setState(() {
