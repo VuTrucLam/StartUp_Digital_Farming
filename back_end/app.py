@@ -1,10 +1,13 @@
 # app.py
+from functools import wraps
+import re
 from flask import Flask, request, jsonify, make_response
 from flask_cors import CORS
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 from werkzeug.security import check_password_hash, generate_password_hash
 import unicodedata
+
 
 from crawler import get_text_from_url
 from embeddings import create_vector_store, load_vector_store, strip_html_tags
@@ -68,18 +71,90 @@ def home():
 def hello():
     return json_utf8({"message": "Xin chào — API trả tiếng Việt chuẩn."})
 
+# @app.route("/register", methods=["POST"])
+# def register():
+#     data = request.get_json(silent=True) or {}
+#     username = data.get("username")
+#     password = data.get("password")
+#     email = data.get("email")
+#     if not username or not password:
+#         return json_utf8({"error": "Thiếu username hoặc password"}, 400)
+#     if collection.find_one({"username": username}):
+#         return json_utf8({"error": "Username đã tồn tại"}, 400)
+#     hashed = generate_password_hash(password)
+#     user_id = collection.insert_one({"username": username, "email": email, "password": hashed}).inserted_id
+#     return json_utf8({"message": "Đăng ký thành công", "user_id": str(user_id)}, 201)
+
+# Kiểm tra username hợp lệ: >=2 ký tự và có ít nhất 1 dấu cách
+def is_user(username):
+    if not username:
+        return False
+    username = username.strip()
+    if len(username) < 2:
+        return False
+    if " " not in username:
+        return False
+    return True
+
+# Kiểm tra email
+def is_valid_email(email):
+    pattern = r"^[\w\.-]+@[\w\.-]+\.\w+$"
+    return bool(re.match(pattern, email))
+
+# Kiểm tra mật khẩu mạnh
+def is_strong_password(password):
+    if len(password) < 8:
+        return False
+    if not re.search(r"[A-Z]", password):
+        return False
+    if not re.search(r"[a-z]", password):
+        return False
+    if not re.search(r"\d", password):
+        return False
+    if not re.search(r"[!@#$%^&*(),.?\":{}|<>]", password):
+        return False
+    return True
+
+# decorator login_required
+def login_required(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        user_id = request.json.get("user_id") if request.is_json else None
+        if not user_id:
+            return json_utf8({"error": "Chưa đăng nhập"}, 401)
+        return f(*args, **kwargs)
+    return decorated
 @app.route("/register", methods=["POST"])
 def register():
     data = request.get_json(silent=True) or {}
     username = data.get("username")
     password = data.get("password")
     email = data.get("email")
-    if not username or not password:
-        return json_utf8({"error": "Thiếu username hoặc password"}, 400)
+
+    # Kiểm tra dữ liệu bắt buộc
+    if not username or not password or not email:
+        return json_utf8({"error": "Thiếu username, email hoặc password"}, 400)
+
+    # Kiểm tra username hợp lệ
+    if not is_user(username):
+        return json_utf8({"error": "Username phải có ít nhất 2 ký tự và 1 dấu cách"}, 400)
+
+    # Kiểm tra email hợp lệ
+    if not is_valid_email(email):
+        return json_utf8({"error": "Email không hợp lệ"}, 400)
+
+    # Kiểm tra mật khẩu mạnh
+    if not is_strong_password(password):
+        return json_utf8({"error": "Mật khẩu yếu. Phải ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt."}, 400)
+
+    # Kiểm tra trùng username
     if collection.find_one({"username": username}):
         return json_utf8({"error": "Username đã tồn tại"}, 400)
+
+    # Hash mật khẩu và lưu
     hashed = generate_password_hash(password)
     user_id = collection.insert_one({"username": username, "email": email, "password": hashed}).inserted_id
+
     return json_utf8({"message": "Đăng ký thành công", "user_id": str(user_id)}, 201)
 
 @app.route("/login", methods=["POST"])
