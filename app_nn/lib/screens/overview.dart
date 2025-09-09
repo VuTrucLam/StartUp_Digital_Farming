@@ -256,7 +256,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
               SizedBox(height: 16),
 
               // Forecast & Advice Section
-              const ForecastAdviceCalendar(),
+              ForecastAdviceCalendar(plotId: widget.plotId),
 
               // ========================== Custom Output Section ==========================
               Container(
