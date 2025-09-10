@@ -40,6 +40,7 @@ class _ForecastAdviceCalendarState extends State<ForecastAdviceCalendar> {
         return suggestions
             .map((s) => {
                   "message": s["message"].toString(),
+                  "action": s["action"].toString(),
                   "time": (s["created_at_str"] ?? "").toString(),
                 })
             .toList();
@@ -145,6 +146,14 @@ class _ForecastAdviceCalendarState extends State<ForecastAdviceCalendar> {
                                       flex: 5,
                                       child: Text(
                                         e["message"] ?? "",
+                                        style: const TextStyle(fontSize: 14),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      flex: 4,
+                                      child: Text(
+                                        e["action"] ?? "",
                                         style: const TextStyle(fontSize: 14),
                                       ),
                                     ),
