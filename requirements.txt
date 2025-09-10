@@ -12,3 +12,4 @@ torchaudio
 lxml
 sentence-transformers
 faiss-cpu
+python-dateutil
