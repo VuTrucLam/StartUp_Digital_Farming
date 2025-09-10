@@ -76,56 +76,99 @@ class _ForecastAdviceCalendarState extends State<ForecastAdviceCalendar> {
   }
 
   /// Hiển thị dialog chi tiết khuyến nghị
-  void _showSuggestionDialog(DateTime selectedDay) {
-    final events = _getEventsForDay(selectedDay);
+  /// Hiển thị dialog chi tiết khuyến nghị
+void _showSuggestionDialog(DateTime selectedDay) {
+  final events = _getEventsForDay(selectedDay);
 
-    showDialog(
-      context: context,
-      builder: (context) {
-        return Dialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 400),
-            child: Column(
-              children: [
-                // Header với nút X
-                Padding(
-                  padding: const EdgeInsets.all(12.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Chi tiết khuyến nghị (${selectedDay.day}/${selectedDay.month}/${selectedDay.year})",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: Colors.green[900],
-                        ),
+  showDialog(
+    context: context,
+    builder: (context) {
+      return Dialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 400),
+          child: Column(
+            children: [
+              // Header với nút X
+              Padding(
+                padding: const EdgeInsets.all(12.0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      "Chi tiết khuyến nghị (${selectedDay.day}/${selectedDay.month}/${selectedDay.year})",
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: Colors.green[900],
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.of(context).pop(),
-                      )
-                    ],
-                  ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.of(context).pop(),
+                    )
+                  ],
                 ),
-                const Divider(height: 1),
-                // Nội dung có scroll
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(12.0),
-                    child: events.isEmpty
-                        ? Text(
-                            "Chưa có dữ liệu",
-                            style: TextStyle(
-                                fontSize: 14, color: Colors.grey[700]),
-                          )
-                        : Column(
-                            children: events.map(
+              ),
+              const Divider(height: 1),
+              // Nội dung có scroll
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(12.0),
+                  child: events.isEmpty
+                      ? Text(
+                          "Chưa có dữ liệu",
+                          style: TextStyle(fontSize: 14, color: Colors.grey[700]),
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Hàng header
+                            Row(
+                              children: [
+                                Expanded(
+                                  flex: 2,
+                                  child: Text(
+                                    "Thời gian",
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                      color: Colors.black87,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  flex: 5,
+                                  child: Text(
+                                    "Cảnh báo",
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                      color: Colors.black87,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  flex: 4,
+                                  child: Text(
+                                    "Khuyến nghị",
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                      color: Colors.black87,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const Divider(height: 16, thickness: 1),
+                            // Các hàng dữ liệu
+                            ...events.map(
                               (e) => Padding(
                                 padding: const EdgeInsets.only(bottom: 8.0),
                                 child: Row(
@@ -161,16 +204,17 @@ class _ForecastAdviceCalendarState extends State<ForecastAdviceCalendar> {
                                 ),
                               ),
                             ).toList(),
-                          ),
-                  ),
+                          ],
+                        ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        );
-      },
-    );
-  }
+        ),
+      );
+    },
+  );
+}
 
   @override
   Widget build(BuildContext context) {

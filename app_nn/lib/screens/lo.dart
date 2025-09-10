@@ -40,6 +40,20 @@ class _LoPageState extends State<LoPage> {
     return '10.0.2.2';
   }
 
+  /// Lấy màu lô dựa trên mức độ khuyến nghị
+  Color _getLotColor(Map<String, dynamic> lot) {
+    final level = lot["recommendation_level"] ?? "low";
+    switch (level) {
+      case "high":
+        return Colors.red[200]!;
+      case "medium":
+        return Colors.yellow[200]!;
+      default:
+        return Colors.green[50]!;
+    }
+  }
+
+  /// Load lots từ server và gọi API suggestions để xác định mức độ cảnh báo
   Future<void> _loadLotsFromServer() async {
     final prefs = await SharedPreferences.getInstance();
     final userId = prefs.getString('user_id');
@@ -50,8 +64,43 @@ class _LoPageState extends State<LoPage> {
       final response = await http.get(url);
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
+        List<Map<String, dynamic>> loadedLots =
+            List<Map<String, dynamic>>.from(data['plots']);
+
+        // Lấy khuyến nghị cho từng lô và ngày hiện tại
+        for (var lot in loadedLots) {
+          String plotId = lot["_id"] ?? "";
+          final todayStr =
+              "${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2,'0')}-${DateTime.now().day.toString().padLeft(2,'0')}";
+          final suggestionUrl = Uri.parse(
+              "http://${_getHost()}:5000/suggestions/plot/$plotId/date/$todayStr");
+          try {
+            final suggestionResp = await http.get(suggestionUrl);
+            if (suggestionResp.statusCode == 200) {
+              final suggestionData = jsonDecode(suggestionResp.body);
+              final suggestions = suggestionData["suggestions"] as List;
+
+              // Xác định mức độ ưu tiên cao nhất
+              String level = "low";
+              for (var s in suggestions) {
+                if (s["priority"] == "high") {
+                  level = "high";
+                  break;
+                } else if (s["priority"] == "medium") {
+                  level = "medium";
+                }
+              }
+              lot["recommendation_level"] = level;
+            } else {
+              lot["recommendation_level"] = "low";
+            }
+          } catch (e) {
+            lot["recommendation_level"] = "low";
+          }
+        }
+
         setState(() {
-          lots = List<Map<String, dynamic>>.from(data['plots']);
+          lots = loadedLots;
         });
       } else {
         print("Lỗi load lots: ${response.body}");
@@ -213,7 +262,8 @@ class _LoPageState extends State<LoPage> {
                           final newLot = {
                             "name": nameController.text,
                             "date_planted": datePlantedController.text,
-                            "tree_count": int.tryParse(treeCountController.text) ?? 0,
+                            "tree_count":
+                                int.tryParse(treeCountController.text) ?? 0,
                             "variety": varietyController.text,
                             "status": statusController.text,
                           };
@@ -234,7 +284,8 @@ class _LoPageState extends State<LoPage> {
                             } else {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text("Lỗi khi thêm lô trên server!"),
+                                  content:
+                                      Text("Lỗi khi thêm lô trên server!"),
                                   backgroundColor: Colors.red,
                                 ),
                               );
@@ -242,7 +293,8 @@ class _LoPageState extends State<LoPage> {
                           } else {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text("Vui lòng điền đầy đủ thông tin hợp lệ!"),
+                                content: Text(
+                                    "Vui lòng điền đầy đủ thông tin hợp lệ!"),
                                 backgroundColor: Colors.red,
                               ),
                             );
@@ -270,7 +322,7 @@ class _LoPageState extends State<LoPage> {
         Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
       },
       child: Card(
-        color: Colors.green[50],
+        color: _getLotColor(lot),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -279,7 +331,8 @@ class _LoPageState extends State<LoPage> {
             children: [
               Text(
                 lot["name"],
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                style:
+                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
               const SizedBox(height: 6),
               Text("Ngày vào: ${lot["date_planted"]}"),
@@ -335,10 +388,10 @@ class _LoPageState extends State<LoPage> {
           : GridView.builder(
               padding: const EdgeInsets.all(12),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,       // 3 cột
-                crossAxisSpacing: 8,     // khoảng cách ngang
-                mainAxisSpacing: 8,      // khoảng cách dọc
-                childAspectRatio: 1.5,     // tỷ lệ 1:1 (vuông)
+                crossAxisCount: 3,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+                childAspectRatio: 1.5,
               ),
               itemCount: lots.length,
               itemBuilder: (context, index) {
