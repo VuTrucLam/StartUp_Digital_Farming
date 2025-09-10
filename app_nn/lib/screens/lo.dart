@@ -263,39 +263,54 @@ class _LoPageState extends State<LoPage> {
   }
 
   Widget _buildLotCard(Map<String, dynamic> lot, int index) {
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-      child: ListTile(
-        title: Text(lot["name"], style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text("Ngày vào: ${lot["date_planted"]}"),
-            Text("Số lượng cây: ${lot["tree_count"]}"),
-            Text("Loại giống: ${lot["variety"]}"),
-            Text("Trạng thái: ${lot["status"]}"),
-          ],
+    return GestureDetector(
+      onTap: () async {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('selected_plot_id', lot["_id"] ?? "");
+        Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+      },
+      child: Card(
+        color: Colors.green[50],
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                lot["name"],
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              const SizedBox(height: 6),
+              Text("Ngày vào: ${lot["date_planted"]}"),
+              Text("Cây: ${lot["tree_count"]}"),
+              Text("Giống: ${lot["variety"]}"),
+              Text("Trạng thái: ${lot["status"]}"),
+              const Spacer(),
+              Align(
+                alignment: Alignment.bottomRight,
+                child: IconButton(
+                  icon: const Icon(Icons.delete, color: Colors.red),
+                  onPressed: () async {
+                    String plotId = lot["_id"] ?? "";
+                    bool success = await _deleteLotFromServer(plotId);
+                    if (success) {
+                      setState(() {
+                        lots.removeAt(index);
+                      });
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text("Xóa lô thành công"),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
-        trailing: IconButton(
-          icon: const Icon(Icons.delete, color: Colors.red),
-          onPressed: () async {
-            String plotId = lot["_id"] ?? ""; 
-            bool success = await _deleteLotFromServer(plotId);
-            if (success) {
-              setState(() {
-                lots.removeAt(index);
-              });
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("Xóa lô thành công"), backgroundColor: Colors.red),
-              );
-            }
-          },
-        ),
-        onTap: () async {
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString('selected_plot_id', lot["_id"] ?? "");
-          Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
-        },
       ),
     );
   }
@@ -309,14 +324,22 @@ class _LoPageState extends State<LoPage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.home),
-            onPressed: () => Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false),
+            onPressed: () => Navigator.pushNamedAndRemoveUntil(
+                context, '/home', (route) => false),
             tooltip: 'Về trang chủ',
           ),
         ],
       ),
       body: lots.isEmpty
           ? const Center(child: Text("Chưa có lô nào, hãy thêm mới."))
-          : ListView.builder(
+          : GridView.builder(
+              padding: const EdgeInsets.all(12),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,       // 3 cột
+                crossAxisSpacing: 8,     // khoảng cách ngang
+                mainAxisSpacing: 8,      // khoảng cách dọc
+                childAspectRatio: 1.5,     // tỷ lệ 1:1 (vuông)
+              ),
               itemCount: lots.length,
               itemBuilder: (context, index) {
                 return _buildLotCard(lots[index], index);
