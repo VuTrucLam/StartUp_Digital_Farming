@@ -340,27 +340,27 @@ class _LoPageState extends State<LoPage> {
               Text("Giống: ${lot["variety"]}"),
               Text("Trạng thái: ${lot["status"]}"),
               const Spacer(),
-              Align(
-                alignment: Alignment.bottomRight,
-                child: IconButton(
-                  icon: const Icon(Icons.delete, color: Colors.red),
-                  onPressed: () async {
-                    String plotId = lot["_id"] ?? "";
-                    bool success = await _deleteLotFromServer(plotId);
-                    if (success) {
-                      setState(() {
-                        lots.removeAt(index);
-                      });
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text("Xóa lô thành công"),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
-                    }
-                  },
-                ),
-              ),
+              // Align(
+              //   alignment: Alignment.bottomRight,
+              //   child: IconButton(
+              //     icon: const Icon(Icons.delete, color: Colors.red),
+              //     onPressed: () async {
+              //       String plotId = lot["_id"] ?? "";
+              //       bool success = await _deleteLotFromServer(plotId);
+              //       if (success) {
+              //         setState(() {
+              //           lots.removeAt(index);
+              //         });
+              //         ScaffoldMessenger.of(context).showSnackBar(
+              //           const SnackBar(
+              //             content: Text("Xóa lô thành công"),
+              //             backgroundColor: Colors.red,
+              //           ),
+              //         );
+              //       }
+              //     },
+              //   ),
+              // ),
             ],
           ),
         ),
