@@ -515,4 +515,44 @@ class _OverviewScreenState extends State<OverviewScreen> {
       ],
     );
   }
+
+  void _showInputDialog(BuildContext context) {
+    final TextEditingController dateController = TextEditingController();
+    final TextEditingController quantityController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Text("Nhập dữ liệu"),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: dateController,
+                decoration: InputDecoration(labelText: "Ngày"),
+              ),
+              TextField(
+                controller: quantityController,
+                decoration: InputDecoration(labelText: "Số lượng"),
+                keyboardType: TextInputType.number,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  savedDate = dateController.text;
+                  savedQuantity = quantityController.text;
+                });
+                Navigator.pop(context);
+              },
+              child: Text("Xuất"),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
