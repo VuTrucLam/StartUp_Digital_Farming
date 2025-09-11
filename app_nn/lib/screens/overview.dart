@@ -283,6 +283,63 @@ class _OverviewScreenState extends State<OverviewScreen> {
 
               // Forecast & Advice Section
               ForecastAdviceCalendar(plotId: widget.plotId),
+
+              Container(
+                padding: EdgeInsets.all(16.0),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12.0),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.grey.withOpacity(0.2),
+                      spreadRadius: 2,
+                      blurRadius: 5,
+                    ),
+                  ],
+                ),
+                child: Stack(
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.note_alt, color: Colors.green, size: 24),
+                            SizedBox(width: 8),
+                            Text(
+                              'Xuất lô',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.green[700],
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: 16),
+                        if (savedDate != null && savedQuantity != null) ...[
+                          Text("Ngày: $savedDate", style: TextStyle(fontSize: 14)),
+                          SizedBox(height: 4),
+                          Text("Số lượng: $savedQuantity", style: TextStyle(fontSize: 14)),
+                          SizedBox(height: 16),
+                          _buildStatusBar("Xuất lô", 80, 80, Colors.teal),
+                        ] else
+                          Text("Chưa có dữ liệu", style: TextStyle(color: Colors.grey)),
+                      ],
+                    ),
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: FloatingActionButton(
+                        backgroundColor: Colors.green,
+                        mini: true,
+                        onPressed: () => _showInputDialog(context),
+                        child: Icon(Icons.add, color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
