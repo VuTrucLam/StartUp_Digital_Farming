@@ -28,6 +28,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
       _fetchPlotDetails();
     }
   }
+
   String _getHost() {
     if (kIsWeb) return 'localhost';
     return '10.0.2.2';
@@ -66,7 +67,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
       body: RefreshIndicator(
         onRefresh: _fetchPlotDetails,
         child: SingleChildScrollView(
-          padding: EdgeInsets.all(16.0),
+          padding: const EdgeInsets.all(16.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -75,7 +76,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
                 elevation: 6,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                 child: Container(
-                  padding: EdgeInsets.all(20.0),
+                  padding: const EdgeInsets.all(20.0),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [Colors.green[100]!, Colors.white],
@@ -98,10 +99,10 @@ class _OverviewScreenState extends State<OverviewScreen> {
                               color: Colors.green[900],
                             ),
                           ),
-                          Icon(Icons.local_florist, color: Colors.green[700], size: 30, semanticLabel: 'Tình trạng vườn'),
+                          Icon(Icons.local_florist, color: Colors.green[700], size: 30),
                         ],
                       ),
-                      SizedBox(height: 20),
+                      const SizedBox(height: 20),
                       if (widget.plotId.isEmpty)
                         _buildEmptyState()
                       else if (isLoading)
@@ -115,11 +116,11 @@ class _OverviewScreenState extends State<OverviewScreen> {
                 ),
               ),
 
-              SizedBox(height: 16),
+              const SizedBox(height: 16),
 
               // ========================== Plant Status Distribution Section ==========================
               Container(
-                padding: EdgeInsets.all(16.0),
+                padding: const EdgeInsets.all(16.0),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(12.0),
@@ -135,7 +136,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      children: [
+                      children: const [
                         Icon(Icons.bar_chart, color: Colors.blue, size: 24),
                         SizedBox(width: 8),
                         Text(
@@ -148,117 +149,141 @@ class _OverviewScreenState extends State<OverviewScreen> {
                         ),
                       ],
                     ),
-                    SizedBox(height: 16),
+                    const SizedBox(height: 16),
                     _buildStatusBar('Khỏe mạnh', 380, 84.4, Colors.green),
-                    SizedBox(height: 8),
+                    const SizedBox(height: 8),
                     _buildStatusBar('Cần chú ý', 50, 11.1, Colors.yellow),
-                    SizedBox(height: 8),
+                    const SizedBox(height: 8),
                     _buildStatusBar('Nguy hiểm', 20, 4.4, Colors.red),
                   ],
                 ),
               ),
 
-              SizedBox(height: 16),
+              const SizedBox(height: 16),
 
               // ========================== Environment Info Section ==========================
-              Container(
-                padding: EdgeInsets.all(16.0),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12.0),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.grey.withOpacity(0.2),
-                      spreadRadius: 2,
-                      blurRadius: 5,
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  bool isDesktop = constraints.maxWidth > 600;
+                  if (isDesktop) {
+                    return Column(
                       children: [
-                        Text(
-                          'Thông Số Môi Trường',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.purple[700],
-                          ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: EnvironmentChart(
+                                icon: Icons.thermostat,
+                                label: "Nhiệt độ",
+                                unit: "°C",
+                                initialData: [
+                                  [24.5, 24.8, 25.0, 25.2, 25.5, 25.7, 25.3, 24.9, 25.1, 25.4, 25.6, 25.8, 25.2, 24.7, 24.9, 25.3, 25.5, 25.7, 25.4, 25.0, 24.8],
+                                ],
+                                color: Colors.red,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: EnvironmentChart(
+                                icon: Icons.water_drop,
+                                label: "Độ ẩm",
+                                unit: "%",
+                                initialData: [
+                                  [70.0, 71.5, 72.0, 72.5, 73.0, 74.0, 73.5, 72.8, 71.9, 72.3, 73.1, 74.2, 73.7, 72.5, 71.8, 72.4, 73.2, 74.1, 73.6, 72.9, 71.7],
+                                ],
+                                color: Colors.blue,
+                              ),
+                            ),
+                          ],
                         ),
-                        Icon(Icons.check_circle, color: Colors.green, size: 20),
-                      ],
-                    ),
-                    SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: EnvironmentChart(
-                            icon: Icons.thermostat,
-                            label: "Nhiệt độ",
-                            range: "24-28°C",
-                            initialData: [
-                              [25, 25.1, 25.2, 25.5, 25.7],
-                            ],
-                            color: Colors.red,
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: EnvironmentChart(
-                            icon: Icons.water_drop,
-                            label: "Độ ẩm",
-                            range: "70-80%",
-                            initialData: [
-                              [70, 72, 74, 76, 75, 77],
-                            ],
-                            color: Colors.blue,
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: EnvironmentChart(
-                            icon: Icons.bolt,
-                            label: "pH đất",
-                            range: "6.0-6.5",
-                            initialData: [
-                              [6.1, 6.2, 6.3, 6.25, 6.3, 6.35],
-                            ],
-                            color: Colors.green,
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: EnvironmentChart(
-                            icon: Icons.local_florist,
-                            label: "NPK",
-                            range: "50-80 mg/kg (N), 20-40 mg/kg (P), 50-80 mg/kg (K)",
-                            initialData: [
-                              [42, 44, 46, 45, 47, 48], // N
-                              [15, 18, 20, 22, 19, 21], // P
-                              [40, 42, 44, 43, 45, 46], // K
-                            ],
-                            color: Colors.orange,
-                          ),
+                        const SizedBox(height: 12),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: EnvironmentChart(
+                                icon: Icons.bolt,
+                                label: "pH đất",
+                                unit: "",
+                                initialData: [
+                                  [6.0, 6.1, 6.2, 6.1, 6.3, 6.2, 6.1, 6.0, 6.2, 6.3, 6.1, 6.2, 6.0, 6.1, 6.2, 6.3, 6.1, 6.2, 6.0, 6.1, 6.2],
+                                ],
+                                color: Colors.green,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: EnvironmentChart(
+                                icon: Icons.local_florist,
+                                label: "NPK",
+                                unit: "mg/kg",
+                                initialData: [
+                                  [40.0, 41.5, 42.0, 42.5, 43.0, 44.0, 43.5, 42.8, 41.9, 42.3, 43.1, 44.2, 43.7, 42.5, 41.8, 42.4, 43.2, 44.1, 43.6, 42.9, 41.7], // N
+                                  [15.0, 15.5, 16.0, 16.5, 17.0, 17.5, 17.2, 16.8, 16.3, 16.7, 17.1, 17.4, 17.0, 16.6, 16.2, 16.8, 17.2, 17.5, 17.1, 16.7, 16.4], // P
+                                  [30.0, 30.5, 31.0, 31.5, 32.0, 32.5, 32.2, 31.8, 31.3, 31.7, 32.1, 32.4, 32.0, 31.6, 31.2, 31.8, 32.2, 32.5, 32.1, 31.7, 31.4], // K
+                                ],
+                                color: Colors.orange,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
-                    ),
-                  ],
-                ),
+                    );
+                  } else {
+                    return Column(
+                      children: [
+                        EnvironmentChart(
+                          icon: Icons.thermostat,
+                          label: "Nhiệt độ",
+                          unit: "°C",
+                          initialData: [
+                            [24.5, 24.8, 25.0, 25.2, 25.5, 25.7, 25.3, 24.9, 25.1, 25.4, 25.6, 25.8, 25.2, 24.7, 24.9, 25.3, 25.5, 25.7, 25.4, 25.0, 24.8],
+                          ],
+                          color: Colors.red,
+                        ),
+                        const SizedBox(height: 12),
+                        EnvironmentChart(
+                          icon: Icons.water_drop,
+                          label: "Độ ẩm",
+                          unit: "%",
+                          initialData: [
+                            [70.0, 71.5, 72.0, 72.5, 73.0, 74.0, 73.5, 72.8, 71.9, 72.3, 73.1, 74.2, 73.7, 72.5, 71.8, 72.4, 73.2, 74.1, 73.6, 72.9, 71.7],
+                          ],
+                          color: Colors.blue,
+                        ),
+                        const SizedBox(height: 12),
+                        EnvironmentChart(
+                          icon: Icons.bolt,
+                          label: "pH đất",
+                          unit: "",
+                          initialData: [
+                            [6.0, 6.1, 6.2, 6.1, 6.3, 6.2, 6.1, 6.0, 6.2, 6.3, 6.1, 6.2, 6.0, 6.1, 6.2, 6.3, 6.1, 6.2, 6.0, 6.1, 6.2],
+                          ],
+                          color: Colors.green,
+                        ),
+                        const SizedBox(height: 12),
+                        EnvironmentChart(
+                          icon: Icons.local_florist,
+                          label: "NPK",
+                          unit: "mg/kg",
+                          initialData: [
+                            [40.0, 41.5, 42.0, 42.5, 43.0, 44.0, 43.5, 42.8, 41.9, 42.3, 43.1, 44.2, 43.7, 42.5, 41.8, 42.4, 43.2, 44.1, 43.6, 42.9, 41.7], // N
+                            [15.0, 15.5, 16.0, 16.5, 17.0, 17.5, 17.2, 16.8, 16.3, 16.7, 17.1, 17.4, 17.0, 16.6, 16.2, 16.8, 17.2, 17.5, 17.1, 16.7, 16.4], // P
+                            [30.0, 30.5, 31.0, 31.5, 32.0, 32.5, 32.2, 31.8, 31.3, 31.7, 32.1, 32.4, 32.0, 31.6, 31.2, 31.8, 32.2, 32.5, 32.1, 31.7, 31.4], // K
+                          ],
+                          color: Colors.orange,
+                        ),
+                      ],
+                    );
+                  }
+                },
               ),
 
-              SizedBox(height: 16),
+              const SizedBox(height: 16),
 
               // Forecast & Advice Section
               ForecastAdviceCalendar(plotId: widget.plotId),
 
-              // ========================== Custom Output Section ==========================
               Container(
                 padding: EdgeInsets.all(16.0),
                 decoration: BoxDecoration(
@@ -338,11 +363,11 @@ class _OverviewScreenState extends State<OverviewScreen> {
             Text(label, style: TextStyle(fontSize: 14, color: color)),
             Text(
               '$value (${percentage.toStringAsFixed(1)}%)',
-              style: TextStyle(fontSize: 14),
+              style: const TextStyle(fontSize: 14),
             ),
           ],
         ),
-        SizedBox(height: 4),
+        const SizedBox(height: 4),
         LinearProgressIndicator(
           value: percentage / 100,
           backgroundColor: Colors.grey[300],
@@ -353,39 +378,11 @@ class _OverviewScreenState extends State<OverviewScreen> {
     );
   }
 
-  Widget _buildAdviceCard(
-    String title,
-    String detail,
-    String note, {
-    Color? color,
-  }) {
-    return Container(
-      padding: EdgeInsets.all(12.0),
-      decoration: BoxDecoration(
-        color: color ?? Colors.white,
-        borderRadius: BorderRadius.circular(8.0),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-          SizedBox(height: 8),
-          Text(detail, style: TextStyle(fontSize: 14)),
-          SizedBox(height: 4),
-          Text(note, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
-        ],
-      ),
-    );
-  }
-
   Widget _buildEmptyState() {
     return Row(
       children: [
-        Icon(Icons.info_outline, color: Colors.grey[600], size: 24, semanticLabel: 'Thông báo'),
-        SizedBox(width: 12),
+        Icon(Icons.info_outline, color: Colors.grey[600], size: 24),
+        const SizedBox(width: 12),
         Expanded(
           child: Text(
             'Vui lòng chọn lô từ trang Quản lý Lô',
@@ -404,9 +401,9 @@ class _OverviewScreenState extends State<OverviewScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(width: 200, height: 18, color: Colors.white),
-          SizedBox(height: 12),
+          const SizedBox(height: 12),
           Container(width: double.infinity, height: 18, color: Colors.white),
-          SizedBox(height: 12),
+          const SizedBox(height: 12),
           Container(width: 150, height: 18, color: Colors.white),
         ],
       ),
@@ -419,8 +416,8 @@ class _OverviewScreenState extends State<OverviewScreen> {
       children: [
         Row(
           children: [
-            Icon(Icons.error_outline, color: Colors.red[600], size: 24, semanticLabel: 'Lỗi'),
-            SizedBox(width: 12),
+            Icon(Icons.error_outline, color: Colors.red[600], size: 24),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
                 errorMessage!,
@@ -429,18 +426,18 @@ class _OverviewScreenState extends State<OverviewScreen> {
             ),
           ],
         ),
-        SizedBox(height: 12),
+        const SizedBox(height: 12),
         Align(
           alignment: Alignment.center,
           child: ElevatedButton.icon(
             onPressed: _fetchPlotDetails,
-            icon: Icon(Icons.refresh, size: 18),
-            label: Text('Thử lại'),
+            icon: const Icon(Icons.refresh, size: 18),
+            label: const Text('Thử lại'),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.green[700],
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             ),
           ),
         ),
@@ -458,43 +455,34 @@ class _OverviewScreenState extends State<OverviewScreen> {
           value: plotData!['date_planted'] ?? 'N/A',
           color: Colors.blue[700]!,
         ),
-        SizedBox(height: 16),
+        const SizedBox(height: 16),
         _buildInfoRow(
           icon: Icons.event_available,
           label: 'Ngày xuất dự kiến',
           value: plotData!['expected_harvest'] ?? 'N/A',
           color: Colors.blue[700]!,
         ),
-        SizedBox(height: 16),
+        const SizedBox(height: 16),
         _buildInfoRow(
           icon: Icons.label,
           label: 'Tên lô',
           value: plotData!['name'] ?? 'N/A',
           color: Colors.green[700]!,
         ),
-        SizedBox(height: 16),
-        _buildInfoRow(
-          icon: Icons.info,
-          label: 'Trạng thái',
-          value: plotData!['status'] ?? 'N/A',
-          color:Colors.white,
-        ),
-        SizedBox(height: 16),
+        const SizedBox(height: 16),
         _buildInfoRow(
           icon: Icons.account_tree,
           label: 'Số lượng',
           value: plotData!['tree_count']?.toString() ?? 'N/A',
           color: Colors.orange[700]!,
         ),
-        SizedBox(height: 16),
+        const SizedBox(height: 16),
         _buildInfoRow(
           icon: Icons.local_florist,
           label: 'Giống',
           value: plotData!['variety'] ?? 'N/A',
           color: Colors.purple[700]!,
         ),
-        SizedBox(height: 12),
-        
       ],
     );
   }
@@ -504,45 +492,29 @@ class _OverviewScreenState extends State<OverviewScreen> {
     required String label,
     required String value,
     required Color color,
-    bool isStatus = false,
   }) {
     return Row(
       children: [
-        Icon(icon, color: color, size: 22, semanticLabel: label),
-        SizedBox(width: 12),
+        Icon(icon, color: color, size: 22),
+        const SizedBox(width: 12),
         Expanded(
           flex: 2,
           child: Text(
             '$label: ',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black87),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black87),
           ),
         ),
         Expanded(
           flex: 3,
-          child: isStatus
-              ? Container(
-                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: color.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    value,
-                    style: TextStyle(fontSize: 16, color: color, fontWeight: FontWeight.w600),
-                    textAlign: TextAlign.right,
-                  ),
-                )
-              : Text(
-                  value,
-                  style: TextStyle(fontSize: 16, color: Colors.black87),
-                  textAlign: TextAlign.right,
-                ),
+          child: Text(
+            value,
+            style: const TextStyle(fontSize: 16, color: Colors.black87),
+            textAlign: TextAlign.right,
+          ),
         ),
       ],
     );
   }
-
-  
 
   void _showInputDialog(BuildContext context) {
     final TextEditingController dateController = TextEditingController();
