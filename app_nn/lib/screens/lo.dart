@@ -40,7 +40,6 @@ class _LoPageState extends State<LoPage> {
     return '10.0.2.2';
   }
 
-  /// Lấy màu lô dựa trên mức độ khuyến nghị
   Color _getLotColor(Map<String, dynamic> lot) {
     final level = lot["recommendation_level"] ?? "low";
     switch (level) {
@@ -53,7 +52,6 @@ class _LoPageState extends State<LoPage> {
     }
   }
 
-  /// Load lots từ server và gọi API suggestions để xác định mức độ cảnh báo
   Future<void> _loadLotsFromServer() async {
     final prefs = await SharedPreferences.getInstance();
     final userId = prefs.getString('user_id');
@@ -67,11 +65,10 @@ class _LoPageState extends State<LoPage> {
         List<Map<String, dynamic>> loadedLots =
             List<Map<String, dynamic>>.from(data['plots']);
 
-        // Lấy khuyến nghị cho từng lô và ngày hiện tại
         for (var lot in loadedLots) {
           String plotId = lot["_id"] ?? "";
           final todayStr =
-              "${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2,'0')}-${DateTime.now().day.toString().padLeft(2,'0')}";
+              "${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}";
           final suggestionUrl = Uri.parse(
               "http://${_getHost()}:5000/suggestions/plot/$plotId/date/$todayStr");
           try {
@@ -79,8 +76,6 @@ class _LoPageState extends State<LoPage> {
             if (suggestionResp.statusCode == 200) {
               final suggestionData = jsonDecode(suggestionResp.body);
               final suggestions = suggestionData["suggestions"] as List;
-
-              // Xác định mức độ ưu tiên cao nhất
               String level = "low";
               for (var s in suggestions) {
                 if (s["priority"] == "high") {
@@ -339,7 +334,7 @@ class _LoPageState extends State<LoPage> {
               Text("Cây: ${lot["tree_count"]}"),
               Text("Giống: ${lot["variety"]}"),
               Text("Trạng thái: ${lot["status"]}"),
-              const Spacer(),
+              Expanded(child: Container()), // thay Spacer() để tránh overflow
               Align(
                 alignment: Alignment.bottomRight,
                 child: IconButton(
@@ -388,10 +383,10 @@ class _LoPageState extends State<LoPage> {
           : GridView.builder(
               padding: const EdgeInsets.all(12),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                crossAxisSpacing: 8,
-                mainAxisSpacing: 8,
-                childAspectRatio: 1.5,
+                crossAxisCount: 2,   // 2 cột thay vì 3
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 0.9, // card cao hơn
               ),
               itemCount: lots.length,
               itemBuilder: (context, index) {
