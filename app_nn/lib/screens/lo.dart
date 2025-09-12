@@ -373,7 +373,7 @@ class _LoPageState extends State<LoPage> {
     );
   }
 
-  Widget _buildLotCard(Map<String, dynamic> lot, int index) {
+  Widget _buildLotCard(Map<String, dynamic> lot) {
     return GestureDetector(
       onTap: () async {
         final prefs = await SharedPreferences.getInstance();
@@ -390,6 +390,7 @@ class _LoPageState extends State<LoPage> {
             children: [
               Text(
                 lot["name"],
+
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 16,
@@ -412,6 +413,11 @@ class _LoPageState extends State<LoPage> {
     final screenWidth = MediaQuery.of(context).size.width;
     int crossAxisCount = (screenWidth ~/ 200).clamp(1, 4);
 
+    // Chỉ hiển thị lô chưa xuất
+    List<Map<String, dynamic>> unexportedLots = lots
+        .where((lot) => lot["status"] != "Đã xuất")
+        .toList();
+
     return Scaffold(
       appBar: AppBar(
         title: const Text("Quản lý Lô"),
@@ -433,8 +439,8 @@ class _LoPageState extends State<LoPage> {
           ),
         ],
       ),
-      body: lots.isEmpty
-          ? const Center(child: Text("Chưa có lô nào, hãy thêm mới."))
+      body: unexportedLots.isEmpty
+          ? const Center(child: Text("Chưa có lô nào chưa xuất, hãy thêm mới."))
           : GridView.builder(
               padding: const EdgeInsets.all(12),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -443,9 +449,9 @@ class _LoPageState extends State<LoPage> {
                 mainAxisSpacing: 8,
                 childAspectRatio: 1.5,
               ),
-              itemCount: lots.length,
+              itemCount: unexportedLots.length,
               itemBuilder: (context, index) {
-                return _buildLotCard(lots[index], index);
+                return _buildLotCard(unexportedLots[index]);
               },
             ),
       floatingActionButton: FloatingActionButton(

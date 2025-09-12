@@ -71,7 +71,7 @@ class _HomeScreenState extends State<HomeScreen> {
       plotId = prefs.getString('selected_plot_id');
       _screens = [
         OverviewScreen(plotId: plotId ?? ""),
-        alike(),
+        Alike(),
         DiaryPage(plotId: plotId ?? ""),
         AlertPage(),
         ChatAIPage(),
