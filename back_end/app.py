@@ -76,24 +76,9 @@ def home():
 def hello():
     return json_utf8({"message": "Xin chào — API trả tiếng Việt chuẩn."})
 
-<<<<<<< HEAD
-# @app.route("/register", methods=["POST"])
-# def register():
-#     data = request.get_json(silent=True) or {}
-#     username = data.get("username")
-#     password = data.get("password")
-#     email = data.get("email")
-#     if not username or not password:
-#         return json_utf8({"error": "Thiếu username hoặc password"}, 400)
-#     if collection.find_one({"username": username}):
-#         return json_utf8({"error": "Username đã tồn tại"}, 400)
-#     hashed = generate_password_hash(password)
-#     user_id = collection.insert_one({"username": username, "email": email, "password": hashed}).inserted_id
-#     return json_utf8({"message": "Đăng ký thành công", "user_id": str(user_id)}, 201)
+
 
 # Kiểm tra username hợp lệ: >=2 ký tự và có ít nhất 1 dấu cách
-=======
->>>>>>> origin/main
 def is_user(username):
     if not username:
         return False
