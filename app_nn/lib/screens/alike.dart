@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -34,7 +35,7 @@ class CoffeeBreed {
 class ComparisonScreen extends StatelessWidget {
   final List<CoffeeBreed> breeds;
 
-  ComparisonScreen({Key? key, required this.breeds}) : super(key: key); // Xóa 'const'
+  ComparisonScreen({Key? key, required this.breeds}) : super(key: key);
 
   final NumberFormat currencyFormat = NumberFormat.currency(locale: 'vi_VN', symbol: 'VND');
 
@@ -56,7 +57,7 @@ class ComparisonScreen extends StatelessWidget {
         padding: EdgeInsets.all(isMobile ? 8 : 16),
         child: Center(
           child: Container(
-            width: isMobile ? double.infinity : 1000,
+            constraints: BoxConstraints(maxWidth: isMobile ? double.infinity : 1000),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
@@ -69,15 +70,36 @@ class ComparisonScreen extends StatelessWidget {
               ],
             ),
             padding: EdgeInsets.all(isMobile ? 12 : 16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: breeds.map((breed) => Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: _buildBreedColumn(context, breed, isMobile),
-                ),
-              )).toList(),
-            ),
+            child: breeds.isEmpty
+                ? const Center(child: Text("Không có giống nào được chọn"))
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
+                            maxHeight: MediaQuery.of(context).size.height * 0.8, // Giới hạn chiều cao
+                          ),
+                          child: IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: breeds.map((breed) => ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minWidth: isMobile ? 200 : 300,
+                                      maxWidth: isMobile ? 300 : 400,
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                                      child: _buildBreedColumn(context, breed, isMobile),
+                                    ),
+                                  )).toList(),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
           ),
         ),
       ),
@@ -85,120 +107,127 @@ class ComparisonScreen extends StatelessWidget {
   }
 
   Widget _buildBreedColumn(BuildContext context, CoffeeBreed breed, bool isMobile) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          breed.name,
-          style: TextStyle(
-            fontSize: isMobile ? 16 : 18,
-            fontWeight: FontWeight.bold,
-          ),
-          textAlign: TextAlign.center,
+    return SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.8, // Giới hạn chiều cao mỗi cột
         ),
-        const SizedBox(height: 8),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: Colors.green[100],
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            "${currencyFormat.format(breed.price)}/kg",
-            style: TextStyle(
-              color: Colors.green[900],
-              fontWeight: FontWeight.bold,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              breed.name,
+              style: TextStyle(
+                fontSize: isMobile ? 16 : 18,
+                fontWeight: FontWeight.bold,
+              ),
+              textAlign: TextAlign.center,
             ),
-            textAlign: TextAlign.center,
-          ),
-        ),
-        const SizedBox(height: 16),
-        // Tiêu chí: Khí hậu và thổ nhưỡng
-        _buildCriteriaSection("Khí hậu và thổ nhưỡng", breed.climateSoil, Icons.terrain, Colors.brown),
-        const SizedBox(height: 16),
-        // Tiêu chí: Năng suất và sức chống chịu bệnh
-        Row(
-          children: [
-            const Icon(Icons.shield_outlined, color: Colors.purple),
-            const SizedBox(width: 6),
-            const Text("Sức đề kháng: "),
-            buildStars(breed.resistance),
-            const SizedBox(width: 4),
-            Text("${breed.resistance}/10"),
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.green[100],
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                "${currencyFormat.format(breed.price)}/kg",
+                style: TextStyle(
+                  color: Colors.green[900],
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            const SizedBox(height: 16),
+            _buildCriteriaSection("Khí hậu và thổ nhưỡng", breed.climateSoil, Icons.terrain, Colors.brown),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Icon(Icons.shield_outlined, color: Colors.purple),
+                const SizedBox(width: 6),
+                const Text("Sức đề kháng: "),
+                buildStars(breed.resistance),
+                const SizedBox(width: 4),
+                Text("${breed.resistance}/10"),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const Icon(Icons.local_florist, color: Colors.orange),
+                const SizedBox(width: 6),
+                const Text("Năng suất: "),
+                buildStars(breed.productivity),
+                const SizedBox(width: 4),
+                Text("${breed.productivity}/10"),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _buildCriteriaSection("Đặc tính hạt", breed.grainCharacteristics, Icons.grain, Colors.amber),
+            const SizedBox(height: 16),
+            _buildCriteriaSection("Hương vị và phẩm chất", breed.flavorQuality, Icons.local_dining, Colors.redAccent),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey[100],
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                breed.description,
+                maxLines: 5,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.green[50],
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "Ưu điểm",
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.green[700],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ...breed.advantages.map((adv) => buildCheck(adv)).toList(),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.red[50],
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "Nhược điểm",
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.red[700],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ...breed.disadvantages.map((dis) => buildCross(dis)).toList(),
+                ],
+              ),
+            ),
           ],
         ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            const Icon(Icons.local_florist, color: Colors.orange),
-            const SizedBox(width: 6),
-            const Text("Năng suất: "),
-            buildStars(breed.productivity),
-            const SizedBox(width: 4),
-            Text("${breed.productivity}/10"),
-          ],
-        ),
-        const SizedBox(height: 16),
-        // Tiêu chí: Đặc tính hạt
-        _buildCriteriaSection("Đặc tính hạt", breed.grainCharacteristics, Icons.grain, Colors.amber),
-        const SizedBox(height: 16),
-        // Tiêu chí: Hương vị và phẩm chất
-        _buildCriteriaSection("Hương vị và phẩm chất", breed.flavorQuality, Icons.local_dining, Colors.redAccent),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.grey[100],
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(breed.description),
-        ),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.green[50],
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "Ưu điểm",
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.green[700],
-                ),
-              ),
-              const SizedBox(height: 6),
-              ...breed.advantages.map((adv) => buildCheck(adv)).toList(),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.red[50],
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "Nhược điểm",
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.red[700],
-                ),
-              ),
-              const SizedBox(height: 6),
-              ...breed.disadvantages.map((dis) => buildCross(dis)).toList(),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -223,7 +252,12 @@ class ComparisonScreen extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 ),
                 const SizedBox(height: 4),
-                Text(content, style: const TextStyle(fontSize: 12)),
+                Text(
+                  content,
+                  style: const TextStyle(fontSize: 12),
+                  maxLines: 5,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
             ),
           ),
@@ -252,7 +286,7 @@ class ComparisonScreen extends StatelessWidget {
         children: [
           const Icon(Icons.check_circle, size: 16, color: Colors.green),
           const SizedBox(width: 6),
-          Expanded(child: Text(text)),
+          Expanded(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis)),
         ],
       ),
     );
@@ -265,7 +299,7 @@ class ComparisonScreen extends StatelessWidget {
         children: [
           const Icon(Icons.cancel, size: 16, color: Colors.red),
           const SizedBox(width: 6),
-          Expanded(child: Text(text)),
+          Expanded(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis)),
         ],
       ),
     );
@@ -314,7 +348,6 @@ class _SelectionScreenState extends State<SelectionScreen> {
                         onChanged: (bool? value) {
                           setState(() {
                             if (selected.where((s) => s).length >= 2 && !selected[index]) {
-                              // Không cho phép chọn thêm nếu đã đủ 2
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(content: Text("Chỉ được chọn tối đa 2 giống!")),
                               );
@@ -325,7 +358,11 @@ class _SelectionScreenState extends State<SelectionScreen> {
                         },
                       ),
                       title: Text(widget.allBreeds[index].name),
-                      subtitle: Text(widget.allBreeds[index].description),
+                      subtitle: Text(
+                        widget.allBreeds[index].description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   );
                 },
@@ -372,7 +409,6 @@ class Alike extends StatelessWidget {
 
   const Alike({Key? key}) : super(key: key);
 
-  // Dữ liệu cho 3 giống
   List<CoffeeBreed> get allBreeds {
     return [
       CoffeeBreed(
@@ -464,14 +500,16 @@ class Alike extends StatelessWidget {
         backgroundColor: const Color.fromARGB(255, 243, 243, 243),
         elevation: 0,
       ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.all(isMobile ? smallSpacing : mediumSpacing),
-        child: Center(
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 1000),
-            child: Column(
-              children: allBreeds.map((breed) => _buildBreedCard(context, breed, isMobile)).toList(),
-            ),
+      body: Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 1000),
+          // Sửa lỗi: Thay thế SingleChildScrollView + Column bằng ListView.builder
+          child: ListView.builder(
+            padding: EdgeInsets.all(isMobile ? smallSpacing : mediumSpacing),
+            itemCount: allBreeds.length,
+            itemBuilder: (context, index) {
+              return _buildBreedCard(context, allBreeds[index], isMobile);
+            },
           ),
         ),
       ),
@@ -527,10 +565,8 @@ class Alike extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          // Tiêu chí: Khí hậu và thổ nhưỡng
           _buildCriteriaSectionInCard("Khí hậu và thổ nhưỡng", breed.climateSoil, Icons.terrain, Colors.brown),
           const SizedBox(height: 8),
-          // Tiêu chí: Năng suất và sức chống chịu bệnh
           Row(
             children: [
               const Icon(Icons.shield_outlined, color: Colors.purple),
@@ -553,10 +589,8 @@ class Alike extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          // Tiêu chí: Đặc tính hạt
           _buildCriteriaSectionInCard("Đặc tính hạt", breed.grainCharacteristics, Icons.grain, Colors.amber),
           const SizedBox(height: 8),
-          // Tiêu chí: Hương vị và phẩm chất
           _buildCriteriaSectionInCard("Hương vị và phẩm chất", breed.flavorQuality, Icons.local_dining, Colors.redAccent),
           const SizedBox(height: 16),
           Container(
@@ -565,62 +599,33 @@ class Alike extends StatelessWidget {
               color: Colors.grey[100],
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Text(breed.description),
+            child: Text(
+              breed.description,
+              maxLines: 5,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           const SizedBox(height: 16),
-          Flex(
-            direction: isMobile ? Axis.vertical : Axis.horizontal,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.green[50],
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Ưu điểm",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.green[700],
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      ...breed.advantages.map((adv) => buildCheck(adv)).toList(),
-                    ],
-                  ),
-                ),
-              ),
-              SizedBox(width: isMobile ? 0 : 12, height: isMobile ? 12 : 0),
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.red[50],
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Nhược điểm",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.red[700],
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      ...breed.disadvantages.map((dis) => buildCross(dis)).toList(),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
+          // Sửa lỗi: Bỏ Flex + Flexible và thay bằng Row + Expanded
+          // để các Container không bị lỗi "unbounded height" trên mobile
+          if (isMobile)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildAdvantagesContainer(breed),
+                const SizedBox(height: 12),
+                _buildDisadvantagesContainer(breed),
+              ],
+            )
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _buildAdvantagesContainer(breed)),
+                const SizedBox(width: 12),
+                Expanded(child: _buildDisadvantagesContainer(breed)),
+              ],
+            ),
           const SizedBox(height: 20),
           SizedBox(
             width: double.infinity,
@@ -646,6 +651,56 @@ class Alike extends StatelessWidget {
     );
   }
 
+  Widget _buildAdvantagesContainer(CoffeeBreed breed) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.green[50],
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            "Ưu điểm",
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Colors.green[700],
+            ),
+          ),
+          const SizedBox(height: 6),
+          ...breed.advantages.map((adv) => buildCheck(adv)).toList(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDisadvantagesContainer(CoffeeBreed breed) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.red[50],
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            "Nhược điểm",
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Colors.red[700],
+            ),
+          ),
+          const SizedBox(height: 6),
+          ...breed.disadvantages.map((dis) => buildCross(dis)).toList(),
+        ],
+      ),
+    );
+  }
+
   Widget _buildCriteriaSectionInCard(String title, String content, IconData icon, Color iconColor) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -661,7 +716,12 @@ class Alike extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
               ),
               const SizedBox(height: 2),
-              Text(content, style: const TextStyle(fontSize: 12)),
+              Text(
+                content,
+                style: const TextStyle(fontSize: 12),
+                maxLines: 5,
+                overflow: TextOverflow.ellipsis,
+              ),
             ],
           ),
         ),
@@ -689,7 +749,7 @@ class Alike extends StatelessWidget {
         children: [
           const Icon(Icons.check_circle, size: 16, color: Colors.green),
           const SizedBox(width: 6),
-          Expanded(child: Text(text)),
+          Expanded(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis)),
         ],
       ),
     );
@@ -702,7 +762,7 @@ class Alike extends StatelessWidget {
         children: [
           const Icon(Icons.cancel, size: 16, color: Colors.red),
           const SizedBox(width: 6),
-          Expanded(child: Text(text)),
+          Expanded(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis)),
         ],
       ),
     );
