@@ -11,6 +11,9 @@ class CoffeeBreed {
   final String description;
   final List<String> advantages;
   final List<String> disadvantages;
+  final String climateSoil; // Khí hậu và thổ nhưỡng
+  final String grainCharacteristics; // Đặc tính hạt
+  final String flavorQuality; // Hương vị và phẩm chất
 
   CoffeeBreed({
     required this.name,
@@ -21,6 +24,9 @@ class CoffeeBreed {
     required this.description,
     required this.advantages,
     required this.disadvantages,
+    required this.climateSoil,
+    required this.grainCharacteristics,
+    required this.flavorQuality,
   });
 }
 
@@ -28,7 +34,7 @@ class CoffeeBreed {
 class ComparisonScreen extends StatelessWidget {
   final List<CoffeeBreed> breeds;
 
-  ComparisonScreen({Key? key, required this.breeds}) : super(key: key);
+  ComparisonScreen({Key? key, required this.breeds}) : super(key: key); // Xóa 'const'
 
   final NumberFormat currencyFormat = NumberFormat.currency(locale: 'vi_VN', symbol: 'VND');
 
@@ -41,6 +47,10 @@ class ComparisonScreen extends StatelessWidget {
         title: const Text("So Sánh Giống Cà Phê"),
         backgroundColor: const Color.fromARGB(255, 243, 243, 243),
         elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.all(isMobile ? 8 : 16),
@@ -84,9 +94,11 @@ class ComparisonScreen extends StatelessWidget {
             fontSize: isMobile ? 16 : 18,
             fontWeight: FontWeight.bold,
           ),
+          textAlign: TextAlign.center,
         ),
         const SizedBox(height: 8),
         Container(
+          width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: Colors.green[100],
@@ -98,22 +110,19 @@ class ComparisonScreen extends StatelessWidget {
               color: Colors.green[900],
               fontWeight: FontWeight.bold,
             ),
+            textAlign: TextAlign.center,
           ),
         ),
         const SizedBox(height: 16),
-        Row(
-          children: [
-            const Icon(Icons.timer_outlined, size: 20, color: Colors.blue),
-            const SizedBox(width: 6),
-            Text(breed.duration),
-          ],
-        ),
-        const SizedBox(height: 8),
+        // Tiêu chí: Khí hậu và thổ nhưỡng
+        _buildCriteriaSection("Khí hậu và thổ nhưỡng", breed.climateSoil, Icons.terrain, Colors.brown),
+        const SizedBox(height: 16),
+        // Tiêu chí: Năng suất và sức chống chịu bệnh
         Row(
           children: [
             const Icon(Icons.shield_outlined, color: Colors.purple),
             const SizedBox(width: 6),
-            Text("Sức đề kháng: "),
+            const Text("Sức đề kháng: "),
             buildStars(breed.resistance),
             const SizedBox(width: 4),
             Text("${breed.resistance}/10"),
@@ -124,12 +133,18 @@ class ComparisonScreen extends StatelessWidget {
           children: [
             const Icon(Icons.local_florist, color: Colors.orange),
             const SizedBox(width: 6),
-            Text("Năng suất: "),
+            const Text("Năng suất: "),
             buildStars(breed.productivity),
             const SizedBox(width: 4),
             Text("${breed.productivity}/10"),
           ],
         ),
+        const SizedBox(height: 16),
+        // Tiêu chí: Đặc tính hạt
+        _buildCriteriaSection("Đặc tính hạt", breed.grainCharacteristics, Icons.grain, Colors.amber),
+        const SizedBox(height: 16),
+        // Tiêu chí: Hương vị và phẩm chất
+        _buildCriteriaSection("Hương vị và phẩm chất", breed.flavorQuality, Icons.local_dining, Colors.redAccent),
         const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.all(12),
@@ -187,6 +202,36 @@ class ComparisonScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildCriteriaSection(String title, String content, IconData icon, Color iconColor) {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Colors.blue[50],
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: iconColor, size: 20),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+                const SizedBox(height: 4),
+                Text(content, style: const TextStyle(fontSize: 12)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget buildStars(int count) {
     return Row(
       children: List.generate(
@@ -201,69 +246,198 @@ class ComparisonScreen extends StatelessWidget {
   }
 
   Widget buildCheck(String text) {
-    return Row(
-      children: [
-        const Icon(Icons.check_circle, size: 16, color: Colors.green),
-        const SizedBox(width: 6),
-        Expanded(child: Text(text)),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          const Icon(Icons.check_circle, size: 16, color: Colors.green),
+          const SizedBox(width: 6),
+          Expanded(child: Text(text)),
+        ],
+      ),
     );
   }
 
   Widget buildCross(String text) {
-    return Row(
-      children: [
-        const Icon(Icons.cancel, size: 16, color: Colors.red),
-        const SizedBox(width: 6),
-        Expanded(child: Text(text)),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          const Icon(Icons.cancel, size: 16, color: Colors.red),
+          const SizedBox(width: 6),
+          Expanded(child: Text(text)),
+        ],
+      ),
     );
   }
 }
 
+// Màn hình chọn giống
+class SelectionScreen extends StatefulWidget {
+  final List<CoffeeBreed> allBreeds;
+
+  const SelectionScreen({Key? key, required this.allBreeds}) : super(key: key);
+
+  @override
+  State<SelectionScreen> createState() => _SelectionScreenState();
+}
+
+class _SelectionScreenState extends State<SelectionScreen> {
+  List<bool> selected = [false, false, false]; // Trạng thái chọn cho 3 giống
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text("Chọn Giống Để So Sánh"),
+        backgroundColor: const Color.fromARGB(255, 243, 243, 243),
+        elevation: 0,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            const Text(
+              "Chọn 2 giống cà phê để so sánh (từ 3 giống: Robusta, Arabica, Liberica)",
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            Expanded(
+              child: ListView.builder(
+                itemCount: widget.allBreeds.length,
+                itemBuilder: (context, index) {
+                  return Card(
+                    child: ListTile(
+                      leading: Checkbox(
+                        value: selected[index],
+                        onChanged: (bool? value) {
+                          setState(() {
+                            if (selected.where((s) => s).length >= 2 && !selected[index]) {
+                              // Không cho phép chọn thêm nếu đã đủ 2
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text("Chỉ được chọn tối đa 2 giống!")),
+                              );
+                              return;
+                            }
+                            selected[index] = value ?? false;
+                          });
+                        },
+                      ),
+                      title: Text(widget.allBreeds[index].name),
+                      subtitle: Text(widget.allBreeds[index].description),
+                    ),
+                  );
+                },
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final selectedBreeds = <CoffeeBreed>[];
+                for (int i = 0; i < selected.length; i++) {
+                  if (selected[i]) {
+                    selectedBreeds.add(widget.allBreeds[i]);
+                  }
+                }
+                if (selectedBreeds.length == 2) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => ComparisonScreen(breeds: selectedBreeds),
+                    ),
+                  );
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text("Vui lòng chọn đúng 2 giống!")),
+                  );
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green,
+                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
+              ),
+              child: const Text("So Sánh", style: TextStyle(fontSize: 16)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Màn hình chính
 class Alike extends StatelessWidget {
   static const double smallSpacing = 8;
   static const double mediumSpacing = 16;
 
-  Alike({Key? key}) : super(key: key);
+  const Alike({Key? key}) : super(key: key);
 
-  // Dữ liệu mẫu
-  final List<CoffeeBreed> breeds = [
-    CoffeeBreed(
-      name: "Arabica Typica",
-      price: 85000,
-      duration: "18-24 tháng",
-      resistance: 7,
-      productivity: 8,
-      description: "Chất lượng cao, hương vị đặc trưng",
-      advantages: [
-        "Chất lượng tốt",
-        "Giá cao",
-        "Thích nghi khí hậu cao nguyên",
-      ],
-      disadvantages: [
-        "Kháng bệnh kém",
-        "Năng suất thấp",
-      ],
-    ),
-    CoffeeBreed(
-      name: "Robusta",
-      price: 60000,
-      duration: "12-18 tháng",
-      resistance: 9,
-      productivity: 9,
-      description: "Hương vị đậm, dễ trồng",
-      advantages: [
-        "Kháng bệnh tốt",
-        "Năng suất cao",
-        "Dễ thích nghi",
-      ],
-      disadvantages: [
-        "Giá thấp hơn",
-        "Hương vị kém đặc trưng",
-      ],
-    ),
-  ];
+  // Dữ liệu cho 3 giống
+  List<CoffeeBreed> get allBreeds {
+    return [
+      CoffeeBreed(
+        name: "Robusta (Cà phê vối)",
+        price: 60000,
+        duration: "12-18 tháng",
+        resistance: 9,
+        productivity: 9,
+        description: "Hương vị đậm, dễ trồng, chiếm phần lớn sản lượng cà phê Việt Nam.",
+        advantages: [
+          "Kháng bệnh tốt",
+          "Năng suất cao",
+          "Dễ thích nghi với nhiều loại đất",
+        ],
+        disadvantages: [
+          "Giá thấp hơn Arabica",
+          "Hương vị kém đặc trưng, đắng mạnh",
+        ],
+        climateSoil: "Thích hợp với khí hậu nóng ẩm, độ cao dưới 1000m, đất đa dạng từ bazan đến phù sa.",
+        grainCharacteristics: "Hạt lớn, hình tròn, màu xanh nhạt, vỏ cứng.",
+        flavorQuality: "Vị đậm đà, đắng mạnh, ít chua, phù hợp pha phin hoặc cà phê hòa tan.",
+      ),
+      CoffeeBreed(
+        name: "Arabica (Cà phê chè)",
+        price: 85000,
+        duration: "18-24 tháng",
+        resistance: 7,
+        productivity: 8,
+        description: "Chất lượng cao, hương vị đặc trưng, phù hợp với thị trường cao cấp.",
+        advantages: [
+          "Chất lượng hạt tốt",
+          "Giá bán cao",
+          "Thích nghi khí hậu cao nguyên",
+        ],
+        disadvantages: [
+          "Kháng bệnh kém hơn Robusta",
+          "Yêu cầu chăm sóc kỹ lưỡng",
+        ],
+        climateSoil: "Thích hợp với khí hậu mát mẻ, độ cao 1000-2000m, đất bazan giàu dinh dưỡng, thoát nước tốt.",
+        grainCharacteristics: "Hạt nhỏ, hình oval, màu xanh đậm, vỏ mỏng.",
+        flavorQuality: "Hương thơm phức tạp, vị chua thanh, hậu vị ngọt, phù hợp cà phê specialty.",
+      ),
+      CoffeeBreed(
+        name: "Liberica (Cà phê mít/Cherry)",
+        price: 70000,
+        duration: "24-30 tháng",
+        resistance: 8,
+        productivity: 6,
+        description: "Giống hiếm, hương vị độc đáo, chiếm tỷ lệ nhỏ trong sản lượng cà phê Việt Nam.",
+        advantages: [
+          "Kháng bệnh tốt với rỉ sắt",
+          "Hương vị đặc biệt, ít phổ biến",
+          "Thích nghi với điều kiện khắc nghiệt",
+        ],
+        disadvantages: [
+          "Năng suất thấp",
+          "Thời gian sinh trưởng dài",
+          "Khó xử lý sau thu hoạch",
+        ],
+        climateSoil: "Thích hợp với khí hậu nhiệt đới ẩm, độ cao thấp đến trung bình (dưới 1500m), đất chua nhẹ.",
+        grainCharacteristics: "Hạt lớn nhất trong các giống, hình không đều, màu nâu sẫm.",
+        flavorQuality: "Hương thơm hoa quả mạnh, vị đắng gỗ, chua nhẹ, độc đáo nhưng không phổ biến.",
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -279,7 +453,7 @@ class Alike extends StatelessWidget {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => ComparisonScreen(breeds: breeds),
+                  builder: (context) => SelectionScreen(allBreeds: allBreeds),
                 ),
               );
             },
@@ -296,7 +470,7 @@ class Alike extends StatelessWidget {
           child: Container(
             constraints: const BoxConstraints(maxWidth: 1000),
             child: Column(
-              children: breeds.map((breed) => _buildBreedCard(context, breed, isMobile)).toList(),
+              children: allBreeds.map((breed) => _buildBreedCard(context, breed, isMobile)).toList(),
             ),
           ),
         ),
@@ -353,29 +527,10 @@ class Alike extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.timer_outlined, size: 20, color: Colors.blue),
-                  const SizedBox(width: 6),
-                  Text(breed.duration),
-                ],
-              ),
-              Row(
-                children: [
-                  const Icon(Icons.attach_money, color: Colors.green),
-                  const SizedBox(width: 4),
-                  Text(
-                    "${currencyFormat.format(breed.price)}/kg",
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
+          // Tiêu chí: Khí hậu và thổ nhưỡng
+          _buildCriteriaSectionInCard("Khí hậu và thổ nhưỡng", breed.climateSoil, Icons.terrain, Colors.brown),
+          const SizedBox(height: 8),
+          // Tiêu chí: Năng suất và sức chống chịu bệnh
           Row(
             children: [
               const Icon(Icons.shield_outlined, color: Colors.purple),
@@ -386,7 +541,7 @@ class Alike extends StatelessWidget {
               Text("${breed.resistance}/10"),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Row(
             children: [
               const Icon(Icons.local_florist, color: Colors.orange),
@@ -397,6 +552,12 @@ class Alike extends StatelessWidget {
               Text("${breed.productivity}/10"),
             ],
           ),
+          const SizedBox(height: 8),
+          // Tiêu chí: Đặc tính hạt
+          _buildCriteriaSectionInCard("Đặc tính hạt", breed.grainCharacteristics, Icons.grain, Colors.amber),
+          const SizedBox(height: 8),
+          // Tiêu chí: Hương vị và phẩm chất
+          _buildCriteriaSectionInCard("Hương vị và phẩm chất", breed.flavorQuality, Icons.local_dining, Colors.redAccent),
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(12),
@@ -464,17 +625,47 @@ class Alike extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: () {},
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => SelectionScreen(allBreeds: allBreeds),
+                  ),
+                );
+              },
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.green,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 textStyle: const TextStyle(fontSize: 16),
               ),
-              child: const Text("Chọn giống này"),
+              child: const Text("So sánh giống này"),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildCriteriaSectionInCard(String title, String content, IconData icon, Color iconColor) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: iconColor, size: 20),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              const SizedBox(height: 2),
+              Text(content, style: const TextStyle(fontSize: 12)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -492,22 +683,28 @@ class Alike extends StatelessWidget {
   }
 
   Widget buildCheck(String text) {
-    return Row(
-      children: [
-        const Icon(Icons.check_circle, size: 16, color: Colors.green),
-        const SizedBox(width: 6),
-        Expanded(child: Text(text)),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          const Icon(Icons.check_circle, size: 16, color: Colors.green),
+          const SizedBox(width: 6),
+          Expanded(child: Text(text)),
+        ],
+      ),
     );
   }
 
   Widget buildCross(String text) {
-    return Row(
-      children: [
-        const Icon(Icons.cancel, size: 16, color: Colors.red),
-        const SizedBox(width: 6),
-        Expanded(child: Text(text)),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          const Icon(Icons.cancel, size: 16, color: Colors.red),
+          const SizedBox(width: 6),
+          Expanded(child: Text(text)),
+        ],
+      ),
     );
   }
 }
