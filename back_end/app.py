@@ -7,6 +7,8 @@ from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 from werkzeug.security import check_password_hash, generate_password_hash
 import unicodedata
+from functools import wraps
+import re
 
 
 from crawler import get_text_from_url
@@ -14,6 +16,9 @@ from embeddings import create_vector_store, load_vector_store, strip_html_tags
 from llm import generate_answer, MAX_TOKENS, tokenizer
 
 from bson.objectid import ObjectId 
+from datetime import datetime
+from dateutil.relativedelta import relativedelta
+from datetime import datetime, timedelta
 
 app = Flask(__name__)
 CORS(app, resources={r"/*": {"origins": "*"}})
@@ -71,19 +76,7 @@ def home():
 def hello():
     return json_utf8({"message": "Xin chào — API trả tiếng Việt chuẩn."})
 
-# @app.route("/register", methods=["POST"])
-# def register():
-#     data = request.get_json(silent=True) or {}
-#     username = data.get("username")
-#     password = data.get("password")
-#     email = data.get("email")
-#     if not username or not password:
-#         return json_utf8({"error": "Thiếu username hoặc password"}, 400)
-#     if collection.find_one({"username": username}):
-#         return json_utf8({"error": "Username đã tồn tại"}, 400)
-#     hashed = generate_password_hash(password)
-#     user_id = collection.insert_one({"username": username, "email": email, "password": hashed}).inserted_id
-#     return json_utf8({"message": "Đăng ký thành công", "user_id": str(user_id)}, 201)
+
 
 # Kiểm tra username hợp lệ: >=2 ký tự và có ít nhất 1 dấu cách
 def is_user(username):
@@ -212,13 +205,6 @@ def ask():
         "sources": list({(r.metadata or {}).get("source", "") for r in results})
     })
 
-users_col = db["users"]
-plots_col = db["plots"]
-care_logs_col = db["care_logs"]
-collection_col = db["collections"]
-
-from bson.objectid import ObjectId   # để xử lý _id trong MongoDB
-
 # ================== COLLECTIONS ==================
 users_col = db["lp177529"]
 plots_col = db["plots"]
@@ -234,17 +220,24 @@ def create_plot():
     user_id = data.get("user_id")
     name = data.get("name")
     date_planted = data.get("date_planted")
-    expected_harvest = data.get("expected_harvest")
     tree_count = data.get("tree_count")
     variety = data.get("variety")
     status = data.get("status", "active")
 
-    if not user_id or not name:
-        return json_utf8({"error": "Thiếu user_id hoặc name"}, 400)
+    if not user_id or not name or not date_planted:
+        return json_utf8({"error": "Thiếu user_id, name hoặc date_planted"}, 400)
 
     # kiểm tra user tồn tại
     if not users_col.find_one({"_id": ObjectId(user_id)}):
         return json_utf8({"error": "User không tồn tại"}, 404)
+
+    try:
+        # parse ngày trồng (ví dụ client gửi "21/08/2025")
+        planted_dt = datetime.strptime(date_planted, "%d/%m/%Y")
+        # expected_harvest = + 6 tháng
+        expected_harvest = (planted_dt + relativedelta(months=6)).strftime("%d/%m/%Y")
+    except Exception:
+        return json_utf8({"error": "Sai định dạng ngày (dùng dd/mm/yyyy)"}, 400)
 
     plot = {
         "user_id": ObjectId(user_id),
@@ -256,7 +249,11 @@ def create_plot():
         "status": status
     }
     inserted = plots_col.insert_one(plot)
-    return json_utf8({"message": "Thêm lô thành công", "plot_id": str(inserted.inserted_id)}, 201)
+    return json_utf8({
+        "message": "Thêm lô thành công",
+        "plot_id": str(inserted.inserted_id),
+        "expected_harvest": expected_harvest
+    }, 201)
 
 # Lấy tất cả lô của 1 user
 @app.route("/plots/<user_id>", methods=["GET"])
@@ -464,6 +461,213 @@ def search_care_logs(plot_id):
 
     except Exception as e:
         return json_utf8({"error": str(e)}, 500)
+    
+db = client["smart_farm"]
+suggestions = db["suggestions"]
+
+# Lấy tất cả đề xuất của 1 lô
+@app.route("/suggestions/plot/<plot_id>", methods=["GET"])
+def get_suggestions_by_plot(plot_id):
+    try:
+        plot_obj_id = ObjectId(plot_id)
+
+        docs = list(suggestions.find({"plot_id": plot_obj_id}))
+
+        result = []
+        for doc in docs:
+            result.append({
+                "id": str(doc["_id"]),
+                "rule_key": doc.get("rule_key"),
+                "message": doc.get("message"),
+                "action": doc.get("action"),
+                "priority": doc.get("priority"),
+                "created_at": doc.get("created_at").isoformat() if doc.get("created_at") else None,
+                "created_at_str": doc.get("created_at_str")
+            })
+
+        return jsonify({
+            "plot_id": plot_id,
+            "suggestions": result
+        }), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+
+# Lấy đề xuất của 1 lô theo ngày
+@app.route("/suggestions/plot/<plot_id>/date/<date_str>", methods=["GET"])
+def get_suggestions_by_plot_and_date(plot_id, date_str):
+    try:
+        plot_obj_id = ObjectId(plot_id)
+
+        # date_str dạng yyyy-mm-dd
+        query_date = datetime.strptime(date_str, "%Y-%m-%d")
+
+        start = query_date
+        end = query_date + timedelta(days=1)
+
+        docs = list(suggestions.find({
+            "plot_id": plot_obj_id,
+            "created_at": {"$gte": start, "$lt": end}
+        }))
+
+        result = []
+        for doc in docs:
+            result.append({
+                "id": str(doc["_id"]),
+                "rule_key": doc.get("rule_key"),
+                "message": doc.get("message"),
+                "action": doc.get("action"),
+                "priority": doc.get("priority"),
+                "created_at": doc.get("created_at").isoformat() if doc.get("created_at") else None,
+                "created_at_str": doc.get("created_at_str")
+            })
+
+        return jsonify({
+            "plot_id": plot_id,
+            "date": date_str,
+            "suggestions": result
+        }), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+    
+db = client["testdb"]
+harvest_exports = db["harvest_exports"]
+
+def json_utf8(data, status=200):
+    return jsonify(data), status
+
+#Hàm đánh giá năng suất dựa trên tỷ lệ xuất và ngày chênh lệch
+def evaluate_yield(yield_ratio, days_diff):
+   
+    if yield_ratio >= 0.9 and abs(days_diff) <= 7:
+        return "Năng suất tốt"
+    elif yield_ratio >= 0.7:
+        return "Năng suất trung bình"
+    else:
+        return "Năng suất kém"
+
+@app.route("/harvest_exports", methods=["POST"])
+def create_export():
+    data = request.get_json(silent=True) or {}
+
+    plot_id = data.get("plot_id")
+    export_date_str = data.get("export_date")
+    export_quantity = int(data.get("export_quantity", 0))
+
+    if not plot_id or not export_date_str or not export_quantity:
+        return json_utf8({"error": "Thiếu dữ liệu đầu vào"}, 400)
+
+    try:
+        export_date = datetime.strptime(export_date_str, "%Y-%m-%d")
+    except ValueError:
+        return json_utf8({"error": "Định dạng ngày không hợp lệ, yêu cầu YYYY-MM-DD"}, 400)
+
+    # Lấy thông tin lô
+    plot = plots_col.find_one({"_id": ObjectId(plot_id)})
+    if not plot:
+        return json_utf8({"error": "Không tìm thấy lô"}, 404)
+
+    tree_count = plot.get("tree_count", 0)
+    if export_quantity > tree_count:
+        return json_utf8({"error": "Số lượng xuất vượt quá số cây trong lô"}, 400)
+
+    # Tính tỷ lệ %
+    yield_ratio = (export_quantity / tree_count * 100) if tree_count > 0 else 0
+
+    # Tính chênh lệch ngày so với expected_harvest
+    expected_harvest = plot.get("expected_harvest")
+    days_diff = None
+    if expected_harvest:
+        try:
+            expected_date = datetime.strptime(expected_harvest, "%Y-%m-%d")
+            days_diff = (export_date - expected_date).days
+        except Exception:
+            pass
+
+    # Đánh giá năng suất (dùng tỷ lệ % nhưng so với số thập phân)
+    evaluation = evaluate_yield(yield_ratio / 100, days_diff if days_diff is not None else 0)
+
+    # Lưu vào harvest_exports
+    doc = {
+        "plot_id": ObjectId(plot_id),
+        "export_date": export_date,
+        "export_quantity": export_quantity,
+        "yield_ratio": yield_ratio,  # Lưu dạng %
+        "days_diff": days_diff,
+        "evaluation": evaluation
+    }
+
+    inserted = harvest_exports.insert_one(doc)
+
+    # Trả về thông tin chi tiết
+    return json_utf8({
+        "message": "Thêm xuất thành công",
+        "export_id": str(inserted.inserted_id),
+        "export_date": export_date.strftime("%d/%m/%Y"),
+        "export_quantity": export_quantity,
+        "yield_ratio": f"{round(yield_ratio, 2)}%",
+        "evaluation": evaluation
+    }, 201)
+
+# lấy thông tin xuất của 1 lô
+@app.route("/harvest_exports/<plot_id>", methods=["GET"])
+def get_exports_by_plot(plot_id):
+    try:
+        exports = list(harvest_exports.find({"plot_id": ObjectId(plot_id)}))
+    except Exception:
+        return json_utf8({"error": "plot_id không hợp lệ"}, 400)
+
+    if not exports:
+        return json_utf8({"message": "Không có dữ liệu xuất cho lô này"}, 404)
+
+    result = []
+    for e in exports:
+        result.append({
+            "export_date": e["export_date"].strftime("%d/%m/%Y") if isinstance(e["export_date"], datetime) else e["export_date"],
+            "export_quantity": e.get("export_quantity", 0),
+            "yield_ratio": f"{round(e.get('yield_ratio', 0), 2)}%",
+            "evaluation": e.get("evaluation", "Không xác định")
+        })
+
+    return json_utf8(result, 200)
+
+
+
+
+#lấy lịch sử xuất tất cả các lô của người dùng
+@app.route("/user/<user_id>/exported_plots", methods=["GET"])
+def get_user_exported_plots(user_id):
+    try:
+        # kiểm tra user tồn tại
+        user = users_col.find_one({"_id": ObjectId(user_id)})
+        if not user:
+            return json_utf8({"error": "User không tồn tại"}, 404)
+
+        # lấy tất cả lô của user
+        plots = list(plots_col.find({"user_id": ObjectId(user_id)}))
+        result = []
+
+        for plot in plots:
+            # tìm bản ghi xuất (nếu không có thì bỏ qua)
+            export = harvest_exports.find_one(
+                {"plot_id": plot["_id"]}, sort=[("export_date", -1)]
+            )
+            if not export:
+                continue  # bỏ qua lô chưa xuất
+
+            result.append({
+                "plot_name": plot["name"],
+                "date_planted": plot.get("date_planted"),
+                "export_date": export["export_date"].strftime("%d/%m/%Y"),
+                "yield_ratio": export.get("yield_ratio"),
+                "evaluation": export.get("evaluation")
+            })
+
+        return json_utf8(result)
+
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)

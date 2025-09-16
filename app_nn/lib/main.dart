@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'screens/alert.dart';
 import 'screens/chat_ai.dart';
@@ -37,6 +38,15 @@ class AgricultureApp extends StatelessWidget {
         '/settings': (context) => SettingsPage(),
         '/lo': (context) => LoPage(),
       },
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [
+        Locale('en', ''), // English
+        Locale('vi', 'VN'), // Tiếng Việt
+      ],
     );
   }
 }
@@ -71,7 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
       plotId = prefs.getString('selected_plot_id');
       _screens = [
         OverviewScreen(plotId: plotId ?? ""),
-        alike(),
+        Alike(),
         DiaryPage(plotId: plotId ?? ""),
         AlertPage(),
         ChatAIPage(),
@@ -135,7 +145,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _screens[2] = DiaryPage(plotId: plotId!);
       });
     }
-    if(index==0){
+    if (index == 0) {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? selectedPlotId = prefs.getString('selected_plot_id');
       setState(() {
@@ -156,10 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Hỗ Trợ Tư Vấn Cây'),
-            Text(
-              'API Message: $apiMessage',
-              style: TextStyle(fontSize: 12),
-            ),
+            Text('API Message: $apiMessage', style: TextStyle(fontSize: 12)),
           ],
         ),
         backgroundColor: const Color.fromARGB(255, 109, 205, 117),
@@ -222,7 +229,10 @@ class _HomeScreenState extends State<HomeScreen> {
         items: [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Tổng quan'),
           BottomNavigationBarItem(icon: Icon(Icons.grain), label: 'Giống'),
-          BottomNavigationBarItem(icon: Icon(Icons.calendar_today), label: 'Nhật ký'),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.calendar_today),
+            label: 'Nhật ký',
+          ),
           BottomNavigationBarItem(icon: Icon(Icons.warning), label: 'Cảnh báo'),
           BottomNavigationBarItem(icon: Icon(Icons.chat), label: 'AI Chat'),
           BottomNavigationBarItem(icon: Icon(Icons.bar_chart), label: 'Sơ đồ'),

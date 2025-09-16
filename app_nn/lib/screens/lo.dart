@@ -13,11 +13,13 @@ class LoPage extends StatefulWidget {
 
 class _LoPageState extends State<LoPage> {
   List<Map<String, dynamic>> lots = [];
+  List<Map<String, dynamic>> exportHistory = []; // thêm list cho lịch sử
 
   @override
   void initState() {
     super.initState();
     _loadLotsFromServer();
+    _loadExportHistory();
   }
 
   String _formatDate(DateTime date) {
@@ -40,6 +42,18 @@ class _LoPageState extends State<LoPage> {
     return '10.0.2.2';
   }
 
+  Color _getLotColor(Map<String, dynamic> lot) {
+    final level = lot["recommendation_level"] ?? "low";
+    switch (level) {
+      case "high":
+        return Colors.red[200]!;
+      case "medium":
+        return Colors.yellow[200]!;
+      default:
+        return Colors.green[50]!;
+    }
+  }
+
   Future<void> _loadLotsFromServer() async {
     final prefs = await SharedPreferences.getInstance();
     final userId = prefs.getString('user_id');
@@ -50,8 +64,43 @@ class _LoPageState extends State<LoPage> {
       final response = await http.get(url);
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
+        List<Map<String, dynamic>> loadedLots = List<Map<String, dynamic>>.from(
+          data['plots'],
+        );
+
+        for (var lot in loadedLots) {
+          String plotId = lot["_id"] ?? "";
+          final todayStr =
+              "${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}";
+          final suggestionUrl = Uri.parse(
+            "http://${_getHost()}:5000/suggestions/plot/$plotId/date/$todayStr",
+          );
+          try {
+            final suggestionResp = await http.get(suggestionUrl);
+            if (suggestionResp.statusCode == 200) {
+              final suggestionData = jsonDecode(suggestionResp.body);
+              final suggestions = suggestionData["suggestions"] as List;
+
+              String level = "low";
+              for (var s in suggestions) {
+                if (s["priority"] == "high") {
+                  level = "high";
+                  break;
+                } else if (s["priority"] == "medium") {
+                  level = "medium";
+                }
+              }
+              lot["recommendation_level"] = level;
+            } else {
+              lot["recommendation_level"] = "low";
+            }
+          } catch (e) {
+            lot["recommendation_level"] = "low";
+          }
+        }
+
         setState(() {
-          lots = List<Map<String, dynamic>>.from(data['plots']);
+          lots = loadedLots;
         });
       } else {
         print("Lỗi load lots: ${response.body}");
@@ -92,29 +141,18 @@ class _LoPageState extends State<LoPage> {
     }
   }
 
-  Future<bool> _deleteLotFromServer(String plotId) async {
-    final url = Uri.parse("http://${_getHost()}:5000/plots/$plotId");
-    try {
-      final response = await http.delete(url);
-      return response.statusCode == 200;
-    } catch (e) {
-      print("Lỗi khi xóa lô: $e");
-      return false;
-    }
-  }
-
   void _showAddLotForm(BuildContext context) {
-    final TextEditingController nameController = TextEditingController();
-    final TextEditingController datePlantedController = TextEditingController();
-    final TextEditingController treeCountController = TextEditingController();
-    final TextEditingController varietyController = TextEditingController();
-    final TextEditingController statusController = TextEditingController();
+    final nameController = TextEditingController();
+    final dateController = TextEditingController();
+    final treeCountController = TextEditingController();
+    final varietyController = TextEditingController();
+    final statusController = TextEditingController();
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(25.0)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
       ),
       builder: (context) {
         return Padding(
@@ -145,7 +183,7 @@ class _LoPageState extends State<LoPage> {
                 ),
                 const SizedBox(height: 15),
                 TextField(
-                  controller: datePlantedController,
+                  controller: dateController,
                   readOnly: true,
                   decoration: const InputDecoration(
                     labelText: "Ngày vào (dd/MM/yyyy)",
@@ -160,7 +198,7 @@ class _LoPageState extends State<LoPage> {
                       lastDate: DateTime(now.year + 5),
                     );
                     if (picked != null) {
-                      datePlantedController.text = _formatDate(picked);
+                      dateController.text = _formatDate(picked);
                     }
                   },
                 ),
@@ -212,13 +250,12 @@ class _LoPageState extends State<LoPage> {
                         onPressed: () async {
                           final newLot = {
                             "name": nameController.text,
-                            "date_planted": datePlantedController.text,
+                            "date_planted": dateController.text,
                             "tree_count":
                                 int.tryParse(treeCountController.text) ?? 0,
                             "variety": varietyController.text,
                             "status": statusController.text,
                           };
-
                           if (_validateInput(newLot)) {
                             bool success = await _createLotOnServer(newLot);
                             if (success) {
@@ -265,74 +302,181 @@ class _LoPageState extends State<LoPage> {
     );
   }
 
-  Widget _buildLotCard(Map<String, dynamic> lot, int index) {
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-      child: ListTile(
-        title: Text(
-          lot["name"],
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text("Ngày vào: ${lot["date_planted"]}"),
-            Text("Số lượng cây: ${lot["tree_count"]}"),
-            Text("Loại giống: ${lot["variety"]}"),
-            Text("Trạng thái: ${lot["status"]}"),
-          ],
-        ),
-        trailing: IconButton(
-          icon: const Icon(Icons.delete, color: Colors.red),
-          onPressed: () async {
-            String plotId = lot["_id"] ?? "";
-            bool success = await _deleteLotFromServer(plotId);
-            if (success) {
-              setState(() {
-                lots.removeAt(index);
-              });
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text("Xóa lô thành công"),
-                  backgroundColor: Colors.red,
+  // Hàm gọi API lấy lịch sử xuất
+  Future<void> _loadExportHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getString('user_id');
+    if (userId == null) return;
+
+    final url = Uri.parse(
+      "http://${_getHost()}:5000/user/$userId/exported_plots",
+    );
+    try {
+      final response = await http.get(url);
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        setState(() {
+          exportHistory = List<Map<String, dynamic>>.from(data);
+        });
+      } else {
+        print("Lỗi load export history: ${response.body}");
+      }
+    } catch (e) {
+      print("Lỗi kết nối export history: $e");
+    }
+  }
+
+  // Hiển thị dialog lịch sử
+  void _showHistoryDialog() {
+    showDialog(
+      context: context,
+      builder: (context) {
+        final screenHeight = MediaQuery.of(context).size.height;
+        final screenWidth = MediaQuery.of(context).size.width;
+        return Dialog(
+          insetPadding: const EdgeInsets.all(16),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      "Lịch sử xuất lô",
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
                 ),
-              );
-            }
-          },
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: screenHeight * 0.7,
+                  width: screenWidth * 0.95,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SingleChildScrollView(
+                      child: DataTable(
+                        columns: const [
+                          DataColumn(label: Text('Tên lô')),
+                          DataColumn(label: Text('Ngày vào')),
+                          DataColumn(label: Text('Ngày xuất')),
+                          DataColumn(label: Text('Tỉ lệ')),
+                          DataColumn(label: Text('Năng suất')),
+                        ],
+                        rows: exportHistory.map((lot) {
+                          return DataRow(
+                            cells: [
+                              DataCell(Text(lot['plot_name'] ?? '')),
+                              DataCell(Text(lot['date_planted'] ?? '')),
+                              DataCell(Text(lot['export_date'] ?? '')),
+                              DataCell(
+                                Text(lot['yield_ratio']?.toString() ?? ''),
+                              ),
+                              DataCell(
+                                Text(lot['evaluation']?.toString() ?? ''),
+                              ),
+                            ],
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildLotCard(Map<String, dynamic> lot) {
+    return GestureDetector(
+      onTap: () async {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('selected_plot_id', lot["_id"] ?? "");
+        Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+      },
+      child: Card(
+        color: _getLotColor(lot),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                lot["name"],
+
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text("Ngày vào: ${lot["date_planted"]}"),
+              Text("Cây: ${lot["tree_count"]}"),
+              Text("Giống: ${lot["variety"]}"),
+              Text("Trạng thái: ${lot["status"]}"),
+            ],
+          ),
         ),
-        onTap: () async {
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString('selected_plot_id', lot["_id"] ?? "");
-          Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
-        },
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    int crossAxisCount = (screenWidth ~/ 200).clamp(1, 4);
+
+    // Chỉ hiển thị lô chưa xuất
+    List<Map<String, dynamic>> unexportedLots = lots
+        .where((lot) => lot["status"] != "Đã xuất")
+        .toList();
+
     return Scaffold(
       appBar: AppBar(
         title: const Text("Quản lý Lô"),
         backgroundColor: Colors.green,
         actions: [
           IconButton(
+            icon: const Icon(Icons.history),
+            tooltip: 'Lịch sử lô',
+            onPressed: _showHistoryDialog,
+          ),
+          IconButton(
             icon: const Icon(Icons.home),
+            tooltip: 'Về trang chủ',
             onPressed: () => Navigator.pushNamedAndRemoveUntil(
               context,
               '/home',
               (route) => false,
             ),
-            tooltip: 'Về trang chủ',
           ),
         ],
       ),
-      body: lots.isEmpty
-          ? const Center(child: Text("Chưa có lô nào, hãy thêm mới."))
-          : ListView.builder(
-              itemCount: lots.length,
+      body: unexportedLots.isEmpty
+          ? const Center(child: Text("Chưa có lô nào chưa xuất, hãy thêm mới."))
+          : GridView.builder(
+              padding: const EdgeInsets.all(12),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: crossAxisCount,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+                childAspectRatio: 1.5,
+              ),
+              itemCount: unexportedLots.length,
               itemBuilder: (context, index) {
-                return _buildLotCard(lots[index], index);
+                return _buildLotCard(unexportedLots[index]);
               },
             ),
       floatingActionButton: FloatingActionButton(

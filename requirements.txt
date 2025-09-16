@@ -18,4 +18,8 @@ torchaudio
 lxml
 sentence-transformers
 faiss-cpu
+<<<<<<< HEAD
+>>>>>>> origin/main
+=======
+python-dateutil
 >>>>>>> origin/main
