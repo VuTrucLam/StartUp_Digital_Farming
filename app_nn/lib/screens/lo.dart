@@ -371,6 +371,7 @@ class _LoPageState extends State<LoPage> {
     );
   }
 
+  /// ✅ ĐÃ SỬA LỖI Ở ĐÂY
   Widget _buildLotCard(Map<String, dynamic> lot) {
     return GestureDetector(
       onTap: () async {
@@ -383,19 +384,22 @@ class _LoPageState extends State<LoPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         child: Padding(
           padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                lot["name"],
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-              const SizedBox(height: 6),
-              Text("Ngày vào: ${lot["date_planted"]}"),
-              Text("Cây: ${lot["tree_count"]}"),
-              Text("Giống: ${lot["variety"]}"),
-              Text("Trạng thái: ${lot["status"]}"),
-            ],
+          child: SingleChildScrollView(   // ✅ thêm để tránh overflow
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,  // ✅ giúp card co đúng kích thước
+              children: [
+                Text(
+                  lot["name"],
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
+                const SizedBox(height: 6),
+                Text("Ngày vào: ${lot["date_planted"]}"),
+                Text("Cây: ${lot["tree_count"]}"),
+                Text("Giống: ${lot["variety"]}"),
+                Text("Trạng thái: ${lot["status"]}"),
+              ],
+            ),
           ),
         ),
       ),

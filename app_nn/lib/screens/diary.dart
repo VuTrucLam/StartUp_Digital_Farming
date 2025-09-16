@@ -32,16 +32,20 @@ class _DiaryPageState extends State<DiaryPage> {
   String searchQuery = '';
   bool isLoading = true;
 
-  // Các controller cho phần thêm nhanh
   String selectedActivity = 'Tưới nước';
   String selectedDetail = '';
   final TextEditingController quantityController = TextEditingController();
 
   final DateFormat _dateFormatter = DateFormat('dd/MM/yyyy');
 
-  final List<String> activities = ['Tưới nước', 'Bón phân', 'Cắt tỉa', 'Phun thuốc', 'Chuyển bầu'];
+  final List<String> activities = [
+    'Tưới nước',
+    'Bón phân',
+    'Cắt tỉa',
+    'Phun thuốc',
+    'Chuyển bầu'
+  ];
 
-  // Map chứa các tùy chọn chi tiết cho mỗi hoạt động
   final Map<String, List<String>> activityDetails = {
     'Tưới nước': ['Nước sạch', 'Nước pha dinh dưỡng', 'Nước tưới tự động'],
     'Bón phân': ['NPK', 'Vi lượng', 'Phân hữu cơ', 'Phân đạm'],
@@ -62,9 +66,7 @@ class _DiaryPageState extends State<DiaryPage> {
   void initState() {
     super.initState();
     _loadTasks();
-    // Khởi tạo detail mặc định cho hoạt động đầu tiên
     selectedDetail = activityDetails['Tưới nước']!.first;
-    // Lắng nghe thay đổi của quantityController để thêm đơn vị
     quantityController.addListener(_updateQuantityDisplay);
   }
 
@@ -75,13 +77,12 @@ class _DiaryPageState extends State<DiaryPage> {
     super.dispose();
   }
 
-  // Hàm cập nhật hiển thị của TextField với đơn vị
   void _updateQuantityDisplay() {
     final text = quantityController.text;
     final unit = activityUnits[selectedActivity]!;
-    // Chỉ cập nhật nếu text không đã chứa đơn vị
     if (text.isNotEmpty && !text.endsWith(' $unit')) {
-      final numericValue = RegExp(r'^\d*\.?\d*').firstMatch(text)?.group(0) ?? '';
+      final numericValue =
+          RegExp(r'^\d*\.?\d*').firstMatch(text)?.group(0) ?? '';
       if (numericValue.isNotEmpty) {
         quantityController.value = TextEditingValue(
           text: '$numericValue $unit',
@@ -99,7 +100,8 @@ class _DiaryPageState extends State<DiaryPage> {
   Future<void> _loadTasks() async {
     setState(() => isLoading = true);
     try {
-      final url = Uri.parse("http://${_getHost()}:5000/care_logs/${widget.plotId}");
+      final url =
+          Uri.parse("http://${_getHost()}:5000/care_logs/${widget.plotId}");
       final response = await http.get(url);
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
@@ -131,12 +133,12 @@ class _DiaryPageState extends State<DiaryPage> {
 
   Future<void> _addTask() async {
     if (selectedActivity.isEmpty || selectedDetail.isEmpty) return;
-    // Tách số lượng từ text, bỏ đơn vị
+
     final quantityText = quantityController.text;
-    final quantity = RegExp(r'^\d*\.?\d*').firstMatch(quantityText)?.group(0) ?? '';
-    // Gộp quantity vào detail
+    final quantity =
+        RegExp(r'^\d*\.?\d*').firstMatch(quantityText)?.group(0) ?? '';
     final combinedDetail = quantity.isNotEmpty
-        ? '$selectedDetail ($quantity ${activityUnits[selectedActivity]})'
+        ? '$selectedDetail: $quantity ${activityUnits[selectedActivity]}'
         : selectedDetail;
 
     final date = _dateFormatter.format(DateTime.now());
@@ -166,7 +168,8 @@ class _DiaryPageState extends State<DiaryPage> {
   }
 
   Future<void> _deleteTask(Task task) async {
-    final url = Uri.parse("http://${_getHost()}:5000/care_logs/${task.id}");
+    final url =
+        Uri.parse("http://${_getHost()}:5000/care_logs/${task.id}");
     final response = await http.delete(url);
     if (response.statusCode == 200) {
       _loadTasks();
@@ -176,11 +179,10 @@ class _DiaryPageState extends State<DiaryPage> {
   @override
   Widget build(BuildContext context) {
     final filteredTasks = tasks
-        .where((task) =>
-            task.activity.toLowerCase().contains(searchQuery.toLowerCase()) ||
-            task.detail.toLowerCase().contains(searchQuery.toLowerCase()) ||
-            task.date.contains(searchQuery))
-        .toList()
+      ..retainWhere((task) =>
+          task.activity.toLowerCase().contains(searchQuery.toLowerCase()) ||
+          task.detail.toLowerCase().contains(searchQuery.toLowerCase()) ||
+          task.date.contains(searchQuery))
       ..sort((a, b) => DateTime.parse(b.date.split('/').reversed.join('-'))
           .compareTo(DateTime.parse(a.date.split('/').reversed.join('-'))));
 
@@ -193,12 +195,14 @@ class _DiaryPageState extends State<DiaryPage> {
         title: const Text(
           'Sổ Nhật Ký',
           style: TextStyle(
-              fontWeight: FontWeight.w800, color: Color.fromARGB(255, 35, 85, 36)),
+            fontWeight: FontWeight.w800,
+            color: Color.fromARGB(255, 35, 85, 36),
+          ),
         ),
       ),
       body: Column(
         children: [
-          // Thanh thêm nhanh
+          // Form thêm nhanh
           Padding(
             padding: const EdgeInsets.all(12.0),
             child: Column(
@@ -206,13 +210,12 @@ class _DiaryPageState extends State<DiaryPage> {
                 Row(
                   children: [
                     Expanded(
-                      flex: 2,
                       child: DropdownButtonFormField<String>(
                         value: selectedActivity,
                         decoration: InputDecoration(
                           labelText: 'Hoạt động',
-                          labelStyle: TextStyle(color: Colors.green[600]),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12)),
                         ),
                         items: activities
                             .map((activity) => DropdownMenuItem(
@@ -229,13 +232,12 @@ class _DiaryPageState extends State<DiaryPage> {
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      flex: 2,
                       child: DropdownButtonFormField<String>(
                         value: selectedDetail,
                         decoration: InputDecoration(
                           labelText: 'Chi tiết',
-                          labelStyle: TextStyle(color: Colors.green[600]),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12)),
                         ),
                         items: activityDetails[selectedActivity]!
                             .map((detail) => DropdownMenuItem(
@@ -243,7 +245,8 @@ class _DiaryPageState extends State<DiaryPage> {
                                   child: Text(detail),
                                 ))
                             .toList(),
-                        onChanged: (value) => setState(() => selectedDetail = value!),
+                        onChanged: (value) =>
+                            setState(() => selectedDetail = value!),
                       ),
                     ),
                   ],
@@ -252,25 +255,25 @@ class _DiaryPageState extends State<DiaryPage> {
                 Row(
                   children: [
                     Expanded(
-                      flex: 1,
                       child: TextField(
                         controller: quantityController,
                         keyboardType: TextInputType.number,
                         decoration: InputDecoration(
                           labelText: 'Lượng',
-                          labelStyle: TextStyle(color: Colors.green[600]),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12)),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     ElevatedButton(
                       onPressed: _addTask,
-                      child: const Text('Thêm'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.green[400],
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
                       ),
+                      child: const Text('Thêm'),
                     ),
                   ],
                 ),
@@ -278,49 +281,49 @@ class _DiaryPageState extends State<DiaryPage> {
             ),
           ),
 
-          // Tìm kiếm
+          // Thanh tìm kiếm
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4),
             child: TextField(
               onChanged: (value) => setState(() => searchQuery = value),
               decoration: InputDecoration(
                 labelText: 'Tìm kiếm (hoạt động, chi tiết hoặc ngày)',
-                labelStyle: TextStyle(color: Colors.green[600]),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(20),
-                  borderSide: BorderSide(color: Colors.green[200]!),
                 ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  borderSide: BorderSide(color: Colors.green[400]!),
-                ),
-                prefixIcon: Icon(Icons.search, color: Colors.green[600]),
+                prefixIcon: const Icon(Icons.search),
                 filled: true,
                 fillColor: Colors.white,
               ),
             ),
           ),
 
+          // Danh sách nhật ký
           Expanded(
             child: isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : filteredTasks.isEmpty
                     ? Center(
                         child: Text(
-                          tasks.isEmpty ? 'Nhật ký rỗng' : 'Không tìm thấy kết quả',
+                          tasks.isEmpty
+                              ? 'Nhật ký rỗng'
+                              : 'Không tìm thấy kết quả',
                           style: TextStyle(
-                              fontSize: 20,
+                              fontSize: 18,
                               color: Colors.green[300],
                               fontWeight: FontWeight.w500),
                         ),
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 12),
                         itemCount: filteredTasks.length,
                         itemBuilder: (context, index) {
                           final task = filteredTasks[index];
                           return Card(
-                            margin: const EdgeInsets.symmetric(vertical: 8),
+                            margin: const EdgeInsets.symmetric(
+                                vertical: 8),
                             elevation: 2,
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16)),
@@ -328,7 +331,9 @@ class _DiaryPageState extends State<DiaryPage> {
                             child: Padding(
                               padding: const EdgeInsets.all(12.0),
                               child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min, // tránh overflow
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
                                 children: [
                                   Row(
                                     children: [
@@ -344,9 +349,11 @@ class _DiaryPageState extends State<DiaryPage> {
                                       ),
                                       Text(
                                         _dateFormatter.format(
-                                            DateTime.parse(task.date.split('/').reversed.join('-'))),
+                                            DateTime.parse(task.date
+                                                .split('/')
+                                                .reversed
+                                                .join('-'))),
                                         style: TextStyle(
-                                          fontWeight: FontWeight.w500,
                                           fontSize: 14,
                                           color: Colors.green[700],
                                         ),
@@ -355,22 +362,25 @@ class _DiaryPageState extends State<DiaryPage> {
                                   ),
                                   if (task.detail.isNotEmpty)
                                     Padding(
-                                      padding: const EdgeInsets.only(left: 8.0, top: 2.0),
+                                      padding:
+                                          const EdgeInsets.only(top: 4.0),
                                       child: Text(
                                         "Chi tiết: ${task.detail}",
                                         style: TextStyle(
-                                          fontWeight: FontWeight.w500,
                                           fontSize: 14,
                                           color: Colors.green[800],
                                         ),
                                       ),
                                     ),
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.end,
                                     children: [
                                       IconButton(
-                                        icon: Icon(Icons.delete, color: Colors.red[400]),
-                                        onPressed: () => _deleteTask(task),
+                                        icon: Icon(Icons.delete,
+                                            color: Colors.red[400]),
+                                        onPressed: () =>
+                                            _deleteTask(task),
                                       ),
                                     ],
                                   ),
