@@ -13,11 +13,13 @@ class LoPage extends StatefulWidget {
 
 class _LoPageState extends State<LoPage> {
   List<Map<String, dynamic>> lots = [];
+  List<Map<String, dynamic>> exportHistory = []; // thêm list cho lịch sử
 
   @override
   void initState() {
     super.initState();
     _loadLotsFromServer();
+    _loadExportHistory();
   }
 
   String _formatDate(DateTime date) {
@@ -300,11 +302,32 @@ class _LoPageState extends State<LoPage> {
     );
   }
 
-  void _showHistoryDialog() {
-    final exportedLots = lots
-        .where((lot) => lot["status"] == "Đã xuất")
-        .toList();
+  // Hàm gọi API lấy lịch sử xuất
+  Future<void> _loadExportHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getString('user_id');
+    if (userId == null) return;
 
+    final url = Uri.parse(
+      "http://${_getHost()}:5000/user/$userId/exported_plots",
+    );
+    try {
+      final response = await http.get(url);
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        setState(() {
+          exportHistory = List<Map<String, dynamic>>.from(data);
+        });
+      } else {
+        print("Lỗi load export history: ${response.body}");
+      }
+    } catch (e) {
+      print("Lỗi kết nối export history: $e");
+    }
+  }
+
+  // Hiển thị dialog lịch sử
+  void _showHistoryDialog() {
     showDialog(
       context: context,
       builder: (context) {
@@ -321,7 +344,7 @@ class _LoPageState extends State<LoPage> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      "Lịch sử lô đã xuất",
+                      "Lịch sử xuất lô",
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -336,7 +359,7 @@ class _LoPageState extends State<LoPage> {
                 const SizedBox(height: 12),
                 SizedBox(
                   height: screenHeight * 0.7,
-                  width: screenWidth * 0.9,
+                  width: screenWidth * 0.95,
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: SingleChildScrollView(
@@ -344,23 +367,25 @@ class _LoPageState extends State<LoPage> {
                         columns: const [
                           DataColumn(label: Text('Tên lô')),
                           DataColumn(label: Text('Ngày vào')),
-                          DataColumn(label: Text('Số cây')),
-                          DataColumn(label: Text('Giống')),
-                          DataColumn(label: Text('Trạng thái')),
+                          DataColumn(label: Text('Ngày xuất')),
+                          DataColumn(label: Text('Tỉ lệ')),
+                          DataColumn(label: Text('Năng suất')),
                         ],
-                        rows: exportedLots
-                            .map(
-                              (lot) => DataRow(
-                                cells: [
-                                  DataCell(Text(lot['name'] ?? '')),
-                                  DataCell(Text(lot['date_planted'] ?? '')),
-                                  DataCell(Text(lot['tree_count'].toString())),
-                                  DataCell(Text(lot['variety'] ?? '')),
-                                  DataCell(Text(lot['status'] ?? '')),
-                                ],
+                        rows: exportHistory.map((lot) {
+                          return DataRow(
+                            cells: [
+                              DataCell(Text(lot['plot_name'] ?? '')),
+                              DataCell(Text(lot['date_planted'] ?? '')),
+                              DataCell(Text(lot['export_date'] ?? '')),
+                              DataCell(
+                                Text(lot['yield_ratio']?.toString() ?? ''),
                               ),
-                            )
-                            .toList(),
+                              DataCell(
+                                Text(lot['evaluation']?.toString() ?? ''),
+                              ),
+                            ],
+                          );
+                        }).toList(),
                       ),
                     ),
                   ),
