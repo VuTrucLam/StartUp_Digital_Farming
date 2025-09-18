@@ -13,11 +13,13 @@ class LoPage extends StatefulWidget {
 
 class _LoPageState extends State<LoPage> {
   List<Map<String, dynamic>> lots = [];
+  List<Map<String, dynamic>> exportHistory = []; // thêm list cho lịch sử
 
   @override
   void initState() {
     super.initState();
     _loadLotsFromServer();
+    _loadExportHistory();
   }
 
   String _formatDate(DateTime date) {
@@ -62,15 +64,17 @@ class _LoPageState extends State<LoPage> {
       final response = await http.get(url);
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        List<Map<String, dynamic>> loadedLots =
-            List<Map<String, dynamic>>.from(data['plots']);
+        List<Map<String, dynamic>> loadedLots = List<Map<String, dynamic>>.from(
+          data['plots'],
+        );
 
         for (var lot in loadedLots) {
           String plotId = lot["_id"] ?? "";
           final todayStr =
-              "${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2,'0')}-${DateTime.now().day.toString().padLeft(2,'0')}";
+              "${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}";
           final suggestionUrl = Uri.parse(
-              "http://${_getHost()}:5000/suggestions/plot/$plotId/date/$todayStr");
+            "http://${_getHost()}:5000/suggestions/plot/$plotId/date/$todayStr",
+          );
           try {
             final suggestionResp = await http.get(suggestionUrl);
             if (suggestionResp.statusCode == 200) {
@@ -166,8 +170,7 @@ class _LoPageState extends State<LoPage> {
                 const Center(
                   child: Text(
                     "Thêm Lô Mới",
-                    style: TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.bold),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -189,10 +192,11 @@ class _LoPageState extends State<LoPage> {
                   onTap: () async {
                     final now = DateTime.now();
                     final picked = await showDatePicker(
-                        context: context,
-                        initialDate: now,
-                        firstDate: DateTime(now.year - 5),
-                        lastDate: DateTime(now.year + 5));
+                      context: context,
+                      initialDate: now,
+                      firstDate: DateTime(now.year - 5),
+                      lastDate: DateTime(now.year + 5),
+                    );
                     if (picked != null) {
                       dateController.text = _formatDate(picked);
                     }
@@ -252,38 +256,33 @@ class _LoPageState extends State<LoPage> {
                             "variety": varietyController.text,
                             "status": statusController.text,
                           };
-
                           if (_validateInput(newLot)) {
-                            bool success =
-                                await _createLotOnServer(newLot);
+                            bool success = await _createLotOnServer(newLot);
                             if (success) {
                               setState(() {
                                 lots.add(newLot);
                               });
                               Navigator.pop(context);
-                              ScaffoldMessenger.of(context)
-                                  .showSnackBar(
+                              ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
                                   content: Text("Thêm lô thành công!"),
                                   backgroundColor: Colors.green,
                                 ),
                               );
                             } else {
-                              ScaffoldMessenger.of(context)
-                                  .showSnackBar(
+                              ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text(
-                                      "Lỗi khi thêm lô trên server!"),
+                                  content: Text("Lỗi khi thêm lô trên server!"),
                                   backgroundColor: Colors.red,
                                 ),
                               );
                             }
                           } else {
-                            ScaffoldMessenger.of(context)
-                                .showSnackBar(
+                            ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text(
-                                    "Vui lòng điền đầy đủ thông tin hợp lệ!"),
+                                  "Vui lòng điền đầy đủ thông tin hợp lệ!",
+                                ),
                                 backgroundColor: Colors.red,
                               ),
                             );
@@ -303,11 +302,32 @@ class _LoPageState extends State<LoPage> {
     );
   }
 
-  void _showHistoryDialog() {
-    final exportedLots = lots
-        .where((lot) => lot["status"] == "Đã xuất")
-        .toList();
+  // Hàm gọi API lấy lịch sử xuất
+  Future<void> _loadExportHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getString('user_id');
+    if (userId == null) return;
 
+    final url = Uri.parse(
+      "http://${_getHost()}:5000/user/$userId/exported_plots",
+    );
+    try {
+      final response = await http.get(url);
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        setState(() {
+          exportHistory = List<Map<String, dynamic>>.from(data);
+        });
+      } else {
+        print("Lỗi load export history: ${response.body}");
+      }
+    } catch (e) {
+      print("Lỗi kết nối export history: $e");
+    }
+  }
+
+  // Hiển thị dialog lịch sử
+  void _showHistoryDialog() {
     showDialog(
       context: context,
       builder: (context) {
@@ -324,19 +344,22 @@ class _LoPageState extends State<LoPage> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      "Lịch sử lô đã xuất",
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      "Lịch sử xuất lô",
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.pop(context),
-                    )
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
                 SizedBox(
                   height: screenHeight * 0.7,
-                  width: screenWidth * 0.9,
+                  width: screenWidth * 0.95,
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: SingleChildScrollView(
@@ -344,21 +367,25 @@ class _LoPageState extends State<LoPage> {
                         columns: const [
                           DataColumn(label: Text('Tên lô')),
                           DataColumn(label: Text('Ngày vào')),
-                          DataColumn(label: Text('Số cây')),
-                          DataColumn(label: Text('Giống')),
-                          DataColumn(label: Text('Trạng thái')),
+                          DataColumn(label: Text('Ngày xuất')),
+                          DataColumn(label: Text('Tỉ lệ')),
+                          DataColumn(label: Text('Năng suất')),
                         ],
-                        rows: exportedLots
-                            .map(
-                              (lot) => DataRow(cells: [
-                                DataCell(Text(lot['name'] ?? '')),
-                                DataCell(Text(lot['date_planted'] ?? '')),
-                                DataCell(Text(lot['tree_count'].toString())),
-                                DataCell(Text(lot['variety'] ?? '')),
-                                DataCell(Text(lot['status'] ?? '')),
-                              ]),
-                            )
-                            .toList(),
+                        rows: exportHistory.map((lot) {
+                          return DataRow(
+                            cells: [
+                              DataCell(Text(lot['plot_name'] ?? '')),
+                              DataCell(Text(lot['date_planted'] ?? '')),
+                              DataCell(Text(lot['export_date'] ?? '')),
+                              DataCell(
+                                Text(lot['yield_ratio']?.toString() ?? ''),
+                              ),
+                              DataCell(
+                                Text(lot['evaluation']?.toString() ?? ''),
+                              ),
+                            ],
+                          );
+                        }).toList(),
                       ),
                     ),
                   ),
@@ -371,6 +398,7 @@ class _LoPageState extends State<LoPage> {
     );
   }
 
+  /// ✅ ĐÃ SỬA LỖI Ở ĐÂY
   Widget _buildLotCard(Map<String, dynamic> lot) {
     return GestureDetector(
       onTap: () async {
@@ -388,7 +416,11 @@ class _LoPageState extends State<LoPage> {
             children: [
               Text(
                 lot["name"],
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
               ),
               const SizedBox(height: 6),
               Text("Ngày vào: ${lot["date_planted"]}"),
@@ -408,8 +440,9 @@ class _LoPageState extends State<LoPage> {
     int crossAxisCount = (screenWidth ~/ 200).clamp(1, 4);
 
     // Chỉ hiển thị lô chưa xuất
-    List<Map<String, dynamic>> unexportedLots =
-        lots.where((lot) => lot["status"] != "Đã xuất").toList();
+    List<Map<String, dynamic>> unexportedLots = lots
+        .where((lot) => lot["status"] != "Đã xuất")
+        .toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -425,7 +458,10 @@ class _LoPageState extends State<LoPage> {
             icon: const Icon(Icons.home),
             tooltip: 'Về trang chủ',
             onPressed: () => Navigator.pushNamedAndRemoveUntil(
-                context, '/home', (route) => false),
+              context,
+              '/home',
+              (route) => false,
+            ),
           ),
         ],
       ),
