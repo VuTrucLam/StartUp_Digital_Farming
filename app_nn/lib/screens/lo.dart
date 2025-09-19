@@ -398,6 +398,7 @@ class _LoPageState extends State<LoPage> {
     );
   }
 
+  /// ✅ ĐÃ SỬA LỖI Ở ĐÂY
   Widget _buildLotCard(Map<String, dynamic> lot) {
     return GestureDetector(
       onTap: () async {
