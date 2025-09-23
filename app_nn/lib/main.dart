@@ -15,6 +15,8 @@ import 'screens/garden_map.dart';
 import 'screens/register.dart';
 import 'screens/setting.dart';
 import 'screens/splash_screen.dart';
+import 'screens/profile.dart';
+
 
 // Notification mới
 import 'screens/notifications.dart'; // ✅ NotificationPage
@@ -173,32 +175,37 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         backgroundColor: const Color.fromARGB(255, 109, 205, 117),
         actions: [
-          if (_isLoggedIn)
-            Padding(
-              padding: const EdgeInsets.only(right: 16.0),
-              child: Row(
-                children: [
-                  Text(
-                    username,
-                    style: const TextStyle(fontSize: 16, color: Colors.white),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.logout, color: Colors.white),
-                    onPressed: _logout,
-                  ),
-                ],
-              ),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.person, color: Colors.white),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => LoginPage()),
-                );
-              },
-            ),
+  if (_isLoggedIn)
+  Padding(
+    padding: const EdgeInsets.only(right: 8.0),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          username,
+          style: const TextStyle(fontSize: 16, color: Colors.white),
+        ),
+        IconButton(
+          icon: const Icon(Icons.person, color: Colors.white),
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const ProfilePage()),
+            );
+          },
+        ),
+      ],
+    ),
+  )
+else
+  IconButton(
+    icon: const Icon(Icons.person, color: Colors.white),
+    onPressed: () {
+      Navigator.pushNamed(context, '/login');
+    },
+  ),
+
+
           IconButton(
             icon: const Icon(Icons.notifications, color: Colors.white),
             onPressed: () {
@@ -222,6 +229,7 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: 'Quản lý Lô',
           ),
         ],
+
       ),
       body: IndexedStack(index: _selectedIndex, children: _screens),
       bottomNavigationBar: BottomNavigationBar(
