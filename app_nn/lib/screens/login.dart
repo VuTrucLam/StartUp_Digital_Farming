@@ -111,18 +111,15 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                 ),
                 SizedBox(height: 8),
-                Text(
-                  "Đăng Nhập",
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                ),
+                
                 SizedBox(height: 16),
                 Text(
                   "Đăng Nhập Hệ Thống",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
                 ),
                 Text(
                   "Sử dụng tài khoản của bạn để đăng nhập",
-                  style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                  style: TextStyle(fontSize: 16, color: Colors.grey[600]),
                   textAlign: TextAlign.center,
                 ),
                 SizedBox(height: 20),
@@ -141,7 +138,7 @@ class _LoginPageState extends State<LoginPage> {
                   controller: _passwordController,
                   obscureText: true,
                   decoration: InputDecoration(
-                    labelText: "Mật khẩu",
+                    labelText: "Password",
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),

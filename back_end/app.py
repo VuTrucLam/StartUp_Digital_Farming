@@ -1,19 +1,19 @@
 # app.py
+from functools import wraps
+import re
 from flask import Flask, request, jsonify, make_response
 from flask_cors import CORS
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 from werkzeug.security import check_password_hash, generate_password_hash
 import unicodedata
-
+import random
 from crawler import get_text_from_url
 from embeddings import create_vector_store, load_vector_store, strip_html_tags
 from llm import generate_answer, MAX_TOKENS, tokenizer
-
-from bson.objectid import ObjectId 
-from datetime import datetime
-from dateutil.relativedelta import relativedelta
+from bson.objectid import ObjectId
 from datetime import datetime, timedelta
+from dateutil.relativedelta import relativedelta
 
 app = Flask(__name__)
 CORS(app, resources={r"/*": {"origins": "*"}})
@@ -24,7 +24,7 @@ def json_utf8(data, status=200):
     resp.headers["Content-Type"] = "application/json; charset=utf-8"
     return resp
 
-# Mongo (giữ như bạn)
+# MongoDB
 try:
     client = MongoClient("mongodb+srv://lp177529:12345678chin@agriducloi.lg253n8.mongodb.net/?retryWrites=true&w=majority")
     db = client["testdb"]
@@ -34,7 +34,7 @@ except PyMongoError as e:
     print(f"❌ Lỗi kết nối MongoDB: {e}")
     raise
 
-# nguồn mặc định
+# Nguồn mặc định
 SOURCE_URLS = [
     "https://agridrone.vn/cac-loai-benh-tren-cay-ca-phe/",
     "https://accdaklak.vn/",
@@ -63,6 +63,7 @@ def load_sources_on_start():
 
 load_sources_on_start()
 
+# ================== ROUTES ==================
 @app.route("/", methods=["GET"])
 def home():
     return json_utf8({"status": "Server is running"})
@@ -71,16 +72,62 @@ def home():
 def hello():
     return json_utf8({"message": "Xin chào — API trả tiếng Việt chuẩn."})
 
+# ================== VALIDATION ==================
+def is_user(username):
+    if not username:
+        return False
+    username = username.strip()
+    if len(username) < 2:
+        return False
+    if " " not in username:
+        return False
+    return True
+
+def is_valid_email(email):
+    pattern = r"^[\w\.-]+@[\w\.-]+\.\w+$"
+    return bool(re.match(pattern, email))
+
+def is_strong_password(password):
+    if len(password) < 8:
+        return False
+    if not re.search(r"[A-Z]", password):
+        return False
+    if not re.search(r"[a-z]", password):
+        return False
+    if not re.search(r"\d", password):
+        return False
+    if not re.search(r"[!@#$%^&*(),.?\":{}|<>]", password):
+        return False
+    return True
+
+def login_required(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        user_id = request.json.get("user_id") if request.is_json else None
+        if not user_id:
+            return json_utf8({"error": "Chưa đăng nhập"}, 401)
+        return f(*args, **kwargs)
+    return decorated
+
+# ================== AUTH ==================
 @app.route("/register", methods=["POST"])
 def register():
     data = request.get_json(silent=True) or {}
     username = data.get("username")
     password = data.get("password")
     email = data.get("email")
-    if not username or not password:
-        return json_utf8({"error": "Thiếu username hoặc password"}, 400)
+
+    if not username or not password or not email:
+        return json_utf8({"error": "Thiếu username, email hoặc password"}, 400)
+    if not is_user(username):
+        return json_utf8({"error": "Username phải có ít nhất 2 ký tự và 1 dấu cách"}, 400)
+    if not is_valid_email(email):
+        return json_utf8({"error": "Email không hợp lệ"}, 400)
+    if not is_strong_password(password):
+        return json_utf8({"error": "Mật khẩu yếu. Phải ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt."}, 400)
     if collection.find_one({"username": username}):
         return json_utf8({"error": "Username đã tồn tại"}, 400)
+
     hashed = generate_password_hash(password)
     user_id = collection.insert_one({"username": username, "email": email, "password": hashed}).inserted_id
     return json_utf8({"message": "Đăng ký thành công", "user_id": str(user_id)}, 201)
@@ -99,6 +146,7 @@ def login():
         return json_utf8({"message": "Đăng nhập thành công", "user_id": str(user["_id"])})
     return json_utf8({"error": "Sai mật khẩu"}, 401)
 
+# ================== SOURCES ==================
 @app.route("/update-sources", methods=["POST"])
 def update_sources():
     global db_vector
@@ -125,15 +173,13 @@ def ask():
         return json_utf8({"error": "Câu hỏi trống"}, 400)
     if not db_vector:
         return json_utf8({"error": "Chưa có dữ liệu"}, 400)
-    # tìm context
     results = db_vector.similarity_search(question, k=5)
     context = "\n".join([strip_html_tags(r.page_content) for r in results])
-    # truncate tokens an toàn (sử dụng tokenizer nếu cần)
     try:
         tokens = tokenizer.encode(context, truncation=True, max_length=MAX_TOKENS)
         context_truncated = tokenizer.decode(tokens, skip_special_tokens=True)
     except Exception:
-        context_truncated = context[:20000]  # fallback simple
+        context_truncated = context[:20000]
     answer = generate_answer(context_truncated, question)
     return json_utf8({
         "answer": answer,
@@ -145,10 +191,10 @@ users_col = db["lp177529"]
 plots_col = db["plots"]
 care_logs_col = db["care_logs"]
 collection_col = db["collections"]
+suggestions = db["suggestions"]
+harvest_exports = db["harvest_exports"]
 
-# ================== API QUẢN LÝ LÔ ==================
-
-# Tạo lô mới
+# ================== PLOTS ==================
 @app.route("/plots", methods=["POST"])
 def create_plot():
     data = request.get_json(silent=True) or {}
@@ -161,15 +207,11 @@ def create_plot():
 
     if not user_id or not name or not date_planted:
         return json_utf8({"error": "Thiếu user_id, name hoặc date_planted"}, 400)
-
-    # kiểm tra user tồn tại
     if not users_col.find_one({"_id": ObjectId(user_id)}):
         return json_utf8({"error": "User không tồn tại"}, 404)
 
     try:
-        # parse ngày trồng (ví dụ client gửi "21/08/2025")
         planted_dt = datetime.strptime(date_planted, "%d/%m/%Y")
-        # expected_harvest = + 6 tháng
         expected_harvest = (planted_dt + relativedelta(months=6)).strftime("%d/%m/%Y")
     except Exception:
         return json_utf8({"error": "Sai định dạng ngày (dùng dd/mm/yyyy)"}, 400)
@@ -190,59 +232,44 @@ def create_plot():
         "expected_harvest": expected_harvest
     }, 201)
 
-# Lấy tất cả lô của 1 user
 @app.route("/plots/<user_id>", methods=["GET"])
 def get_plots_by_user(user_id):
     try:
-        # kiểm tra user có tồn tại
         if not users_col.find_one({"_id": ObjectId(user_id)}):
             return json_utf8({"error": "User không tồn tại"}, 404)
-
         plots = list(plots_col.find({"user_id": ObjectId(user_id)}))
         for plot in plots:
             plot["_id"] = str(plot["_id"])
             plot["user_id"] = str(plot["user_id"])
-
         return json_utf8({"plots": plots}, 200)
-
     except Exception as e:
         return json_utf8({"error": str(e)}, 500)
 
-
-# Lấy chi tiết 1 lô
 @app.route("/plot/<plot_id>", methods=["GET"])
 def get_plot_detail(plot_id):
     try:
         plot = plots_col.find_one({"_id": ObjectId(plot_id)})
         if not plot:
             return json_utf8({"error": "Plot không tồn tại"}, 404)
-
         plot["_id"] = str(plot["_id"])
         plot["user_id"] = str(plot["user_id"])
         return json_utf8({"plot": plot}, 200)
-
     except Exception as e:
         return json_utf8({"error": str(e)}, 500)
 
-
-# Xóa lô theo ID
 @app.route("/plots/<plot_id>", methods=["DELETE"])
 def delete_plot(plot_id):
     try:
         result = plots_col.delete_one({"_id": ObjectId(plot_id)})
         if result.deleted_count == 0:
             return json_utf8({"error": "Không tìm thấy lô để xóa"}, 404)
-
-        # Xóa kèm care_logs và collections liên quan
         care_logs_col.delete_many({"plot_id": ObjectId(plot_id)})
         collection_col.delete_many({"plot_id": ObjectId(plot_id)})
-
         return json_utf8({"message": "Xóa lô thành công"})
     except Exception as e:
         return json_utf8({"error": f"Lỗi khi xóa lô: {str(e)}"}, 500)
-    
 
-# Thêm care log mới
+# ================== CARE LOGS ==================
 @app.route("/care_logs", methods=["POST"])
 def add_care_log():
     data = request.get_json(silent=True) or {}
@@ -253,8 +280,6 @@ def add_care_log():
 
     if not plot_id or not activity:
         return json_utf8({"error": "Thiếu plot_id hoặc activity"}, 400)
-
-    # kiểm tra lô tồn tại
     if not plots_col.find_one({"_id": ObjectId(plot_id)}):
         return json_utf8({"error": "Plot không tồn tại"}, 404)
 
@@ -264,62 +289,40 @@ def add_care_log():
         "activity": activity,
         "detail": detail
     }
-
     inserted = care_logs_col.insert_one(log)
-    return json_utf8({
-        "message": "Thêm care log thành công",
-        "log_id": str(inserted.inserted_id)
-    }, 201)
+    return json_utf8({"message": "Thêm care log thành công", "log_id": str(inserted.inserted_id)}, 201)
 
-# Xóa care log theo ID
 @app.route("/care_logs/<log_id>", methods=["DELETE"])
 def delete_care_log(log_id):
     try:
         result = care_logs_col.delete_one({"_id": ObjectId(log_id)})
         if result.deleted_count == 0:
             return json_utf8({"error": "Care log không tồn tại"}, 404)
-
         return json_utf8({"message": "Xóa care log thành công"}, 200)
-
     except Exception as e:
         return json_utf8({"error": str(e)}, 500)
-    
-# Sửa care log
+
 @app.route("/care_logs/<log_id>", methods=["PUT"])
 def update_care_log(log_id):
     data = request.get_json(silent=True) or {}
-
     try:
-        # Tìm care log hiện có
         existing_log = care_logs_col.find_one({"_id": ObjectId(log_id)})
         if not existing_log:
             return json_utf8({"error": "Care log không tồn tại"}, 404)
-
-        # Dữ liệu update (chỉ lấy những field có trong request)
         update_data = {}
         for field in ["plot_id", "date", "activity", "detail"]:
             if field in data and data[field] is not None:
-                # Nếu sửa plot_id thì convert sang ObjectId
                 if field == "plot_id":
                     update_data[field] = ObjectId(data[field])
                 else:
                     update_data[field] = data[field]
-
         if not update_data:
             return json_utf8({"message": "Không có dữ liệu để cập nhật"}, 400)
-
-        # Thực hiện update
-        care_logs_col.update_one(
-            {"_id": ObjectId(log_id)},
-            {"$set": update_data}
-        )
-
+        care_logs_col.update_one({"_id": ObjectId(log_id)}, {"$set": update_data})
         return json_utf8({"message": "Cập nhật care log thành công"}, 200)
-
     except Exception as e:
         return json_utf8({"error": str(e)}, 500)
 
-# lấy tất cả nhật kí 
 @app.route("/care_logs/<plot_id>", methods=["GET"])
 def get_care_logs(plot_id):
     try:
@@ -333,26 +336,17 @@ def get_care_logs(plot_id):
                 "activity": log.get("activity"),
                 "detail": log.get("detail")
             })
-
         return json_utf8({"care_logs": result}, 200)
-
     except Exception as e:
         return json_utf8({"error": str(e)}, 500)
-    
-# Lấy tất cả care logs của 1 lô theo ngày
+
 @app.route("/care_logs/<plot_id>/by_date", methods=["GET"])
 def get_care_logs_by_date(plot_id):
     try:
-        log_date = request.args.get("date")  # lấy từ query param ?date=21/08/2025
-
+        log_date = request.args.get("date")
         if not log_date:
             return json_utf8({"error": "Missing date"}, 400)
-
-        logs = care_logs_col.find({
-            "plot_id": ObjectId(plot_id),
-            "date": log_date
-        })
-
+        logs = care_logs_col.find({"plot_id": ObjectId(plot_id), "date": log_date})
         result = []
         for log in logs:
             result.append({
@@ -362,26 +356,20 @@ def get_care_logs_by_date(plot_id):
                 "activity": log.get("activity"),
                 "detail": log.get("detail")
             })
-
         return json_utf8({"care_logs": result}, 200)
-
     except Exception as e:
         return json_utf8({"error": str(e)}, 500)
-    
-# tìm kiếm activity theo keyword
+
 @app.route("/care_logs/<plot_id>/search", methods=["GET"])
 def search_care_logs(plot_id):
     try:
         keyword = request.args.get("keyword")
         if not keyword:
             return json_utf8({"error": "Missing keyword"}, 400)
-
-        # Tìm kiếm không phân biệt hoa/thường bằng regex
         logs = care_logs_col.find({
             "plot_id": ObjectId(plot_id),
             "activity": {"$regex": keyword, "$options": "i"}
         })
-
         result = []
         for log in logs:
             result.append({
@@ -391,23 +379,16 @@ def search_care_logs(plot_id):
                 "activity": log.get("activity"),
                 "detail": log.get("detail")
             })
-
         return json_utf8({"care_logs": result}, 200)
-
     except Exception as e:
         return json_utf8({"error": str(e)}, 500)
-    
-db = client["smart_farm"]
-suggestions = db["suggestions"]
 
-# Lấy tất cả đề xuất của 1 lô
+# ================== SUGGESTIONS ==================
 @app.route("/suggestions/plot/<plot_id>", methods=["GET"])
 def get_suggestions_by_plot(plot_id):
     try:
         plot_obj_id = ObjectId(plot_id)
-
         docs = list(suggestions.find({"plot_id": plot_obj_id}))
-
         result = []
         for doc in docs:
             result.append({
@@ -419,32 +400,18 @@ def get_suggestions_by_plot(plot_id):
                 "created_at": doc.get("created_at").isoformat() if doc.get("created_at") else None,
                 "created_at_str": doc.get("created_at_str")
             })
-
-        return jsonify({
-            "plot_id": plot_id,
-            "suggestions": result
-        }), 200
+        return jsonify({"plot_id": plot_id, "suggestions": result}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 400
 
-
-# Lấy đề xuất của 1 lô theo ngày
 @app.route("/suggestions/plot/<plot_id>/date/<date_str>", methods=["GET"])
 def get_suggestions_by_plot_and_date(plot_id, date_str):
     try:
         plot_obj_id = ObjectId(plot_id)
-
-        # date_str dạng yyyy-mm-dd
         query_date = datetime.strptime(date_str, "%Y-%m-%d")
-
         start = query_date
         end = query_date + timedelta(days=1)
-
-        docs = list(suggestions.find({
-            "plot_id": plot_obj_id,
-            "created_at": {"$gte": start, "$lt": end}
-        }))
-
+        docs = list(suggestions.find({"plot_id": plot_obj_id, "created_at": {"$gte": start, "$lt": end}}))
         result = []
         for doc in docs:
             result.append({
@@ -456,15 +423,151 @@ def get_suggestions_by_plot_and_date(plot_id, date_str):
                 "created_at": doc.get("created_at").isoformat() if doc.get("created_at") else None,
                 "created_at_str": doc.get("created_at_str")
             })
-
-        return jsonify({
-            "plot_id": plot_id,
-            "date": date_str,
-            "suggestions": result
-        }), 200
+        return jsonify({"plot_id": plot_id, "date": date_str, "suggestions": result}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 400
 
+# ================== HARVEST EXPORTS ==================
+def evaluate_yield(yield_ratio, days_diff):
+    if yield_ratio >= 0.9 and abs(days_diff) <= 7:
+        return "Tốt"
+    elif yield_ratio >= 0.7:
+        return "Trung bình"
+    else:
+        return "Kém"
 
+@app.route("/harvest_exports/<plot_id>", methods=["GET"])
+def get_exports_by_plot(plot_id):
+    try:
+        try:
+            plot_obj_id = ObjectId(plot_id)
+        except Exception:
+            return json_utf8({"error": "plot_id không hợp lệ"}, 400)
+
+        exports = list(harvest_exports.find({"plot_id": plot_obj_id}))
+        result = []
+        for e in exports:
+            export_date = e.get("export_date")
+            export_quantity = e.get("export_quantity", 0)
+            yield_ratio = round(e.get("yield_ratio", 0), 2)
+            if isinstance(export_date, datetime):
+                export_date_str = export_date.strftime("%d/%m/%Y")
+            else:
+                export_date_str = export_date
+            evaluation = e.get("evaluation", "Không xác định")
+            result.append({
+                "export_date": export_date_str,
+                "export_quantity": export_quantity,
+                "yield_ratio": f"{yield_ratio}%",
+                "evaluation": evaluation
+            })
+        return json_utf8(result, 200)
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+    
+
+# ================== NOTIFICATIONS (CHUẨN HÓA) ==================
+import threading
+import time
+from datetime import datetime
+import random
+
+notifications_col = db["notifications"]
+
+# Dữ liệu mẫu dùng để sinh
+RULE_KEYS = ["soil_moisture_low", "fertilization_time", "weather_good"]
+MESSAGES = [
+    "Độ ẩm đất giảm xuống 35%, cần tưới nước",
+    "Đã đến chu kỳ bón phân NPK (15 ngày)",
+    "Thời tiết ổn định, nhiệt độ và độ ẩm lý tưởng"
+]
+ACTIONS = [
+    "Tưới nước ngay lập tức, tăng tần suất tưới lên 2 lần/ngày",
+    "Bón phân NPK 16-16-8 với liều lượng 2kg/100m²",
+    "Duy trì chế độ chăm sóc hiện tại"
+]
+PRIORITIES = ["Cao", "Trung bình", "Thấp"]
+
+def _make_notification_doc(idx=None):
+    if idx is None:
+        idx = random.randint(0, len(RULE_KEYS) - 1)
+    now = datetime.utcnow()
+    return {
+        "rule_key": RULE_KEYS[idx],
+        "message": MESSAGES[idx],
+        "action": ACTIONS[idx],
+        "priority": PRIORITIES[idx],
+        "created_at": now,
+        "created_at_str": now.strftime("%d/%m/%Y %H:%M:%S"),
+        "read": False
+    }
+
+def _insert_random_notification():
+    doc = _make_notification_doc()
+    res = notifications_col.insert_one(doc)
+    doc["_id"] = str(res.inserted_id)
+    return doc
+
+# Endpoint để dev / test tạo 1 notification ngay lập tức
+@app.route("/notifications/generate", methods=["POST"])
+def api_generate_notification():
+    try:
+        doc = _insert_random_notification()
+        return json_utf8({"message": "Tạo notification thành công", "notification": doc}, 201)
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+
+# Lấy danh sách notifications (trả về object có key "notifications" để khớp ApiService)
+@app.route("/notifications", methods=["GET"])
+def api_get_notifications():
+    try:
+        docs = list(notifications_col.find().sort("created_at", -1).limit(50))
+        result = []
+        for d in docs:
+            result.append({
+                "id": str(d.get("_id")),
+                "rule_key": d.get("rule_key"),
+                "message": d.get("message"),
+                "action": d.get("action"),
+                "priority": d.get("priority"),
+                "created_at": d.get("created_at").isoformat() if isinstance(d.get("created_at"), datetime) else d.get("created_at"),
+                "created_at_str": d.get("created_at_str"),
+                "read": bool(d.get("read", False))
+            })
+        return json_utf8({"notifications": result}, 200)
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+
+# Đánh dấu tất cả đã đọc (ApiService gọi POST /notifications/mark-read)
+@app.route("/notifications/mark-read", methods=["POST"])
+def api_mark_all_read():
+    try:
+        res = notifications_col.update_many({}, {"$set": {"read": True}})
+        return json_utf8({"message": "Đã đánh dấu tất cả là đã đọc", "modified_count": res.modified_count}, 200)
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+
+# Xóa tất cả notifications (ApiService gọi DELETE /notifications)
+@app.route("/notifications", methods=["DELETE"])
+def api_delete_all_notifications():
+    try:
+        res = notifications_col.delete_many({})
+        return json_utf8({"message": "Đã xóa tất cả thông báo", "deleted_count": res.deleted_count}, 200)
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+
+# Background task tự động sinh notification mỗi 5 phút
+def _background_notifications_task():
+    while True:
+        try:
+            _insert_random_notification()
+        except Exception as e:
+            print("❌ Lỗi khi sinh notification tự động:", e)
+        time.sleep(300)  # 300s = 5 phút
+
+
+# ================== MAIN ==================
 if __name__ == "__main__":
+    t = threading.Thread(target=_background_notifications_task, daemon=True)
+    t.start()
     app.run(host="0.0.0.0", port=5000, debug=True)

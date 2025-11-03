@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
-import 'screens/alert.dart';
+// Các màn hình
 import 'screens/chat_ai.dart';
 import 'screens/lo.dart';
 import 'screens/login.dart';
-import 'screens/notifications.dart';
 import 'screens/overview.dart';
 import 'screens/alike.dart';
 import 'screens/diary.dart';
@@ -15,6 +15,9 @@ import 'screens/garden_map.dart';
 import 'screens/register.dart';
 import 'screens/setting.dart';
 import 'screens/splash_screen.dart';
+
+// Notification mới
+import 'screens/notifications.dart'; // ✅ NotificationPage
 
 void main() {
   runApp(AgricultureApp());
@@ -33,10 +36,19 @@ class AgricultureApp extends StatelessWidget {
         '/home': (context) => HomeScreen(),
         '/login': (context) => LoginPage(),
         '/register': (context) => RegisterPage(),
-        '/notifications': (context) => NotificationsPage(),
+        '/notifications': (context) => const NotificationPage(),
         '/settings': (context) => SettingsPage(),
         '/lo': (context) => LoPage(),
       },
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [
+        Locale('en', ''), // English
+        Locale('vi', 'VN'), // Tiếng Việt
+      ],
     );
   }
 }
@@ -71,9 +83,9 @@ class _HomeScreenState extends State<HomeScreen> {
       plotId = prefs.getString('selected_plot_id');
       _screens = [
         OverviewScreen(plotId: plotId ?? ""),
-        alike(),
+        Alike(),
         DiaryPage(plotId: plotId ?? ""),
-        AlertPage(),
+        const NotificationPage(), // ✅ thay AlertPage() bằng NotificationPage()
         ChatAIPage(),
         GardenMapPage(),
       ];
@@ -82,7 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _fetchApiData() async {
     try {
-      var url = Uri.parse("http://192.168.1.4:5000/hello");
+      var url = Uri.parse("http://192.168.1.4:5000/hello"); // Địa chỉ backend
       var response = await http.get(url);
 
       if (response.statusCode == 200) {
@@ -127,7 +139,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // Khi bấm tab
   void _onItemTapped(int index) async {
     if (index == 2) {
-      // Tab "Nhật ký" được chọn
+      // Tab "Nhật ký"
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? selectedPlotId = prefs.getString('selected_plot_id');
       setState(() {
@@ -135,7 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _screens[2] = DiaryPage(plotId: plotId!);
       });
     }
-    if(index==0){
+    if (index == 0) {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? selectedPlotId = prefs.getString('selected_plot_id');
       setState(() {
@@ -155,26 +167,23 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Hỗ Trợ Tư Vấn Cây'),
-            Text(
-              'API Message: $apiMessage',
-              style: TextStyle(fontSize: 12),
-            ),
+            const Text('Hỗ Trợ Tư Vấn Cây'),
+            Text('API Message: $apiMessage', style: const TextStyle(fontSize: 12)),
           ],
         ),
         backgroundColor: const Color.fromARGB(255, 109, 205, 117),
         actions: [
           if (_isLoggedIn)
             Padding(
-              padding: EdgeInsets.only(right: 16.0),
+              padding: const EdgeInsets.only(right: 16.0),
               child: Row(
                 children: [
                   Text(
                     username,
-                    style: TextStyle(fontSize: 16, color: Colors.white),
+                    style: const TextStyle(fontSize: 16, color: Colors.white),
                   ),
                   IconButton(
-                    icon: Icon(Icons.logout, color: Colors.white),
+                    icon: const Icon(Icons.logout, color: Colors.white),
                     onPressed: _logout,
                   ),
                 ],
@@ -182,7 +191,7 @@ class _HomeScreenState extends State<HomeScreen> {
             )
           else
             IconButton(
-              icon: Icon(Icons.person, color: Colors.white),
+              icon: const Icon(Icons.person, color: Colors.white),
               onPressed: () {
                 Navigator.push(
                   context,
@@ -191,16 +200,13 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
           IconButton(
-            icon: Icon(Icons.notifications, color: Colors.white),
+            icon: const Icon(Icons.notifications, color: Colors.white),
             onPressed: () {
-              showDialog(
-                context: context,
-                builder: (context) => NotificationsPage(),
-              );
+              Navigator.pushNamed(context, '/notifications');
             },
           ),
           IconButton(
-            icon: Icon(Icons.settings, color: Colors.white),
+            icon: const Icon(Icons.settings, color: Colors.white),
             onPressed: () {
               Navigator.push(
                 context,
@@ -209,7 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
           IconButton(
-            icon: Icon(Icons.forest, color: Colors.white),
+            icon: const Icon(Icons.forest, color: Colors.white),
             onPressed: () {
               Navigator.pushNamed(context, '/lo');
             },
@@ -219,16 +225,16 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: IndexedStack(index: _selectedIndex, children: _screens),
       bottomNavigationBar: BottomNavigationBar(
-        items: [
+        items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Tổng quan'),
           BottomNavigationBarItem(icon: Icon(Icons.grain), label: 'Giống'),
           BottomNavigationBarItem(icon: Icon(Icons.calendar_today), label: 'Nhật ký'),
-          BottomNavigationBarItem(icon: Icon(Icons.warning), label: 'Cảnh báo'),
+          BottomNavigationBarItem(icon: Icon(Icons.notifications), label: 'Cảnh báo'), // ✅ icon chuông
           BottomNavigationBarItem(icon: Icon(Icons.chat), label: 'AI Chat'),
           BottomNavigationBarItem(icon: Icon(Icons.bar_chart), label: 'Sơ đồ'),
         ],
         currentIndex: _selectedIndex,
-        selectedItemColor: Colors.green[700],
+        selectedItemColor: Colors.green,
         unselectedItemColor: Colors.grey,
         type: BottomNavigationBarType.fixed,
         onTap: _onItemTapped,
