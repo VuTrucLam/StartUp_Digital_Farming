@@ -206,6 +206,9 @@ def ask():
 users_col = db["lp177529"]
 beds_col = db["beds"]
 plots_col = db["plots"]
+growth_height_logs = db["growth_height_logs"]
+growth_leaf_logs = db["growth_leaf_logs"]
+growth_health_logs = db["growth_health_logs"]
 care_logs_col = db["care_logs"]
 collection_col = db["collections"]
 suggestions = db["suggestions"]
@@ -306,15 +309,12 @@ def create_plot():
 @app.route("/plots/<bed_id>", methods=["GET"])
 def get_plots_by_bed(bed_id):
     try:
-        # Kiểm tra luống tồn tại
         bed = beds_col.find_one({"_id": ObjectId(bed_id)})
         if not bed:
             return jsonify({"error": "Luống không tồn tại"}), 404
-
-        # Lấy tất cả lô thuộc luống này
+        
         plots = list(plots_col.find({"bed_id": ObjectId(bed_id)}))
 
-        # Định dạng kết quả
         for plot in plots:
             plot["_id"] = str(plot["_id"])
             plot["bed_id"] = str(plot["bed_id"])
@@ -351,6 +351,153 @@ def delete_plot(plot_id):
         return json_utf8({"message": "Xóa lô thành công"})
     except Exception as e:
         return json_utf8({"error": f"Lỗi khi xóa lô: {str(e)}"}, 500)
+
+# ================== GROWTH LOGS ==================
+
+@app.route("/growth/height", methods=["POST"])
+def add_height_log():
+    data = request.get_json(silent=True) or {}
+    plot_id = data.get("plot_id")
+    date = data.get("date")
+    height = data.get("height")
+
+    if not plot_id or not date or height is None:
+        return json_utf8({"error": "Thiếu plot_id, date hoặc height"}, 400)
+
+    prev = growth_height_logs.find_one({"plot_id": ObjectId(plot_id)}, sort=[("date", -1)])
+
+    def calc_growth(cur, prev):
+        if prev is None or prev == 0:
+            return None
+        return round(((cur - prev) / prev) * 100, 2)
+
+    growth_rate = calc_growth(height, prev.get("height")) if prev else None
+
+    doc = {
+        "plot_id": ObjectId(plot_id),
+        "date": date,
+        "height": height,
+        "growth_rate": growth_rate
+    }
+    inserted = growth_height_logs.insert_one(doc)
+
+    return json_utf8({
+        "message": "Đã thêm nhật ký chiều cao",
+        "log_id": str(inserted.inserted_id),
+        "growth_rate": growth_rate
+    }, 201)
+
+@app.route("/growth/height-rate/<plot_id>", methods=["GET"])
+def get_height_growth_rate(plot_id):
+    logs = list(growth_height_logs.find(
+        {"plot_id": ObjectId(plot_id)},
+        {"_id": 0, "date": 1, "growth_rate": 1}
+    ).sort("date", 1))
+
+    if not logs:
+        return json_utf8({"message": "Chưa có dữ liệu chiều cao cho lô này"}, 404)
+
+    return json_utf8({
+        "plot_id": plot_id,
+        "growth_height_rate": logs
+    }, 200)
+
+@app.route("/growth/leaf", methods=["POST"])
+def add_leaf_log():
+    data = request.get_json(silent=True) or {}
+    plot_id = data.get("plot_id")
+    date = data.get("date")
+    leaf_pairs = data.get("leaf_pairs")
+
+    if not plot_id or not date or leaf_pairs is None:
+        return json_utf8({"error": "Thiếu plot_id, date hoặc leaf_pairs"}, 400)
+
+    prev = growth_leaf_logs.find_one({"plot_id": ObjectId(plot_id)}, sort=[("date", -1)])
+
+    def calc_growth(cur, prev):
+        if prev is None or prev == 0:
+            return None
+        return round(((cur - prev) / prev) * 100, 2)
+
+    growth_rate = calc_growth(leaf_pairs, prev.get("leaf_pairs")) if prev else None
+
+    doc = {
+        "plot_id": ObjectId(plot_id),
+        "date": date,
+        "leaf_pairs": leaf_pairs,
+        "growth_rate": growth_rate
+    }
+    inserted = growth_leaf_logs.insert_one(doc)
+
+    return json_utf8({
+        "message": "Đã thêm nhật ký số cặp lá",
+        "log_id": str(inserted.inserted_id),
+        "growth_rate": growth_rate
+    }, 201)
+
+@app.route("/growth/leaf-rate/<plot_id>", methods=["GET"])
+def get_leaf_growth_rate(plot_id):
+    logs = list(growth_leaf_logs.find(
+        {"plot_id": ObjectId(plot_id)},
+        {"_id": 0, "date": 1, "growth_rate": 1}
+    ).sort("date", 1))
+
+    if not logs:
+        return json_utf8({"message": "Chưa có dữ liệu lá cho lô này"}, 404)
+
+    return json_utf8({
+        "plot_id": plot_id,
+        "growth_leaf_rate": logs
+    }, 200)
+
+@app.route("/growth/health", methods=["POST"])
+def add_health_log():
+    data = request.get_json(silent=True) or {}
+    plot_id = data.get("plot_id")
+    date = data.get("date")
+    healthy_trees = data.get("healthy_trees")
+
+    if not plot_id or not date or healthy_trees is None:
+        return json_utf8({"error": "Thiếu plot_id, date hoặc healthy_trees"}, 400)
+
+    prev = growth_health_logs.find_one({"plot_id": ObjectId(plot_id)}, sort=[("date", -1)])
+
+    def calc_growth(cur, prev):
+        if prev is None or prev == 0:
+            return None
+        return round(((cur - prev) / prev) * 100, 2)
+
+    growth_rate = calc_growth(healthy_trees, prev.get("healthy_trees")) if prev else None
+
+    doc = {
+        "plot_id": ObjectId(plot_id),
+        "date": date,
+        "healthy_trees": healthy_trees,
+        "growth_rate": growth_rate
+    }
+    inserted = growth_health_logs.insert_one(doc)
+
+    return json_utf8({
+        "message": "Đã thêm nhật ký số cây khỏe",
+        "log_id": str(inserted.inserted_id),
+        "growth_rate": growth_rate
+    }, 201)
+
+@app.route("/growth/health-rate/<plot_id>", methods=["GET"])
+def get_health_growth_rate(plot_id):
+    logs = list(growth_health_logs.find(
+        {"plot_id": ObjectId(plot_id)},
+        {"_id": 0, "date": 1, "growth_rate": 1}
+    ).sort("date", 1))
+
+    if not logs:
+        return json_utf8({"message": "Chưa có dữ liệu cây khỏe cho lô này"}, 404)
+
+    return json_utf8({
+        "plot_id": plot_id,
+        "growth_health_rate": logs
+    }, 200)
+
 
 # ================== CARE LOGS ==================
 @app.route("/care_logs", methods=["POST"])
