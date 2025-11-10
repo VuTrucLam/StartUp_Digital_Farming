@@ -405,6 +405,7 @@ class _LoPageState extends State<LoPage> {
       onTap: () async {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('selected_plot_id', lot["_id"] ?? "");
+        await prefs.setString('selected_plot_name', lot["name"] ?? "");
         Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
       },
       child: Card(
