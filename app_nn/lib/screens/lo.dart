@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'profile.dart'; // ✅ import ProfilePage
 
 class LoPage extends StatefulWidget {
   const LoPage({super.key});
@@ -13,13 +14,22 @@ class LoPage extends StatefulWidget {
 
 class _LoPageState extends State<LoPage> {
   List<Map<String, dynamic>> lots = [];
-  List<Map<String, dynamic>> exportHistory = []; // thêm list cho lịch sử
+  List<Map<String, dynamic>> exportHistory = [];
+  String? _username; // ✅ lưu username
 
   @override
   void initState() {
     super.initState();
     _loadLotsFromServer();
     _loadExportHistory();
+    _loadUserInfo(); // ✅ load username
+  }
+
+  Future<void> _loadUserInfo() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _username = prefs.getString('username') ?? "Người dùng";
+    });
   }
 
   String _formatDate(DateTime date) {
@@ -64,17 +74,16 @@ class _LoPageState extends State<LoPage> {
       final response = await http.get(url);
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        List<Map<String, dynamic>> loadedLots = List<Map<String, dynamic>>.from(
-          data['plots'],
-        );
+        List<Map<String, dynamic>> loadedLots =
+            List<Map<String, dynamic>>.from(data['plots']);
 
         for (var lot in loadedLots) {
           String plotId = lot["_id"] ?? "";
           final todayStr =
               "${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}";
           final suggestionUrl = Uri.parse(
-            "http://${_getHost()}:5000/suggestions/plot/$plotId/date/$todayStr",
-          );
+              "http://${_getHost()}:5000/suggestions/plot/$plotId/date/$todayStr");
+
           try {
             final suggestionResp = await http.get(suggestionUrl);
             if (suggestionResp.statusCode == 200) {
@@ -302,15 +311,13 @@ class _LoPageState extends State<LoPage> {
     );
   }
 
-  // Hàm gọi API lấy lịch sử xuất
   Future<void> _loadExportHistory() async {
     final prefs = await SharedPreferences.getInstance();
     final userId = prefs.getString('user_id');
     if (userId == null) return;
 
-    final url = Uri.parse(
-      "http://${_getHost()}:5000/user/$userId/exported_plots",
-    );
+    final url =
+        Uri.parse("http://${_getHost()}:5000/user/$userId/exported_plots");
     try {
       final response = await http.get(url);
       if (response.statusCode == 200) {
@@ -326,7 +333,6 @@ class _LoPageState extends State<LoPage> {
     }
   }
 
-  // Hiển thị dialog lịch sử
   void _showHistoryDialog() {
     showDialog(
       context: context,
@@ -345,10 +351,8 @@ class _LoPageState extends State<LoPage> {
                   children: [
                     const Text(
                       "Lịch sử xuất lô",
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close),
@@ -378,11 +382,9 @@ class _LoPageState extends State<LoPage> {
                               DataCell(Text(lot['date_planted'] ?? '')),
                               DataCell(Text(lot['export_date'] ?? '')),
                               DataCell(
-                                Text(lot['yield_ratio']?.toString() ?? ''),
-                              ),
+                                  Text(lot['yield_ratio']?.toString() ?? '')),
                               DataCell(
-                                Text(lot['evaluation']?.toString() ?? ''),
-                              ),
+                                  Text(lot['evaluation']?.toString() ?? '')),
                             ],
                           );
                         }).toList(),
@@ -398,12 +400,12 @@ class _LoPageState extends State<LoPage> {
     );
   }
 
-  /// ✅ ĐÃ SỬA LỖI Ở ĐÂY
   Widget _buildLotCard(Map<String, dynamic> lot) {
     return GestureDetector(
       onTap: () async {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('selected_plot_id', lot["_id"] ?? "");
+        await prefs.setString('selected_plot_name', lot["name"] ?? "");
         Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
       },
       child: Card(
@@ -416,7 +418,6 @@ class _LoPageState extends State<LoPage> {
             children: [
               Text(
                 lot["name"],
-
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 16,
@@ -439,14 +440,35 @@ class _LoPageState extends State<LoPage> {
     final screenWidth = MediaQuery.of(context).size.width;
     int crossAxisCount = (screenWidth ~/ 200).clamp(1, 4);
 
-    // Chỉ hiển thị lô chưa xuất
-    List<Map<String, dynamic>> unexportedLots = lots
-        .where((lot) => lot["status"] != "Đã xuất")
-        .toList();
+    List<Map<String, dynamic>> unexportedLots =
+        lots.where((lot) => lot["status"] != "Đã xuất").toList();
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Quản lý Lô"),
+        title: Row(
+          children: [
+            const Expanded(
+              child: Text("Quản lý Lô"),
+            ),
+            if (_username != null) ...[
+              Text(
+                _username!,
+                style: const TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.w500),
+              ),
+              IconButton(
+                icon: const Icon(Icons.account_circle),
+                tooltip: 'Trang cá nhân',
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => ProfilePage()),
+                  );
+                },
+              ),
+            ],
+          ],
+        ),
         backgroundColor: Colors.green,
         actions: [
           IconButton(

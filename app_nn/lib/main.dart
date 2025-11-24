@@ -4,17 +4,20 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+
 // Các màn hình
 import 'screens/chat_ai.dart';
 import 'screens/lo.dart';
 import 'screens/login.dart';
 import 'screens/overview.dart';
-import 'screens/alike.dart';
+import 'screens/growth_tracking.dart';
 import 'screens/diary.dart';
 import 'screens/garden_map.dart';
 import 'screens/register.dart';
 import 'screens/setting.dart';
 import 'screens/splash_screen.dart';
+import 'screens/profile.dart';
+
 
 // Notification mới
 import 'screens/notifications.dart'; // ✅ NotificationPage
@@ -64,6 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String username = "";
   bool _isLoggedIn = false;
   String? plotId; // plot_id lấy từ SharedPreferences
+  String? plotName;
 
   // Các màn hình sẽ được cập nhật động để truyền plotId
   List<Widget> _screens = [];
@@ -81,11 +85,12 @@ class _HomeScreenState extends State<HomeScreen> {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     setState(() {
       plotId = prefs.getString('selected_plot_id');
+      plotName = prefs.getString('selected_plot_name');
       _screens = [
         OverviewScreen(plotId: plotId ?? ""),
-        Alike(),
+        GrowthTrackingPage(),
         DiaryPage(plotId: plotId ?? ""),
-        const NotificationPage(), // ✅ thay AlertPage() bằng NotificationPage()
+        const NotificationPage(), 
         ChatAIPage(),
         GardenMapPage(),
       ];
@@ -167,38 +172,47 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Hỗ Trợ Tư Vấn Cây'),
-            Text('API Message: $apiMessage', style: const TextStyle(fontSize: 12)),
+            Text(
+              plotName != null && plotName!.isNotEmpty
+            ? 'Quản lý lô: $plotName'
+            : 'Quản lý lô',
+        style: const TextStyle(fontSize: 20),
+        ),
           ],
         ),
         backgroundColor: const Color.fromARGB(255, 109, 205, 117),
         actions: [
-          if (_isLoggedIn)
-            Padding(
-              padding: const EdgeInsets.only(right: 16.0),
-              child: Row(
-                children: [
-                  Text(
-                    username,
-                    style: const TextStyle(fontSize: 16, color: Colors.white),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.logout, color: Colors.white),
-                    onPressed: _logout,
-                  ),
-                ],
-              ),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.person, color: Colors.white),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => LoginPage()),
-                );
-              },
-            ),
+  if (_isLoggedIn)
+  Padding(
+    padding: const EdgeInsets.only(right: 8.0),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          username,
+          style: const TextStyle(fontSize: 16, color: Colors.white),
+        ),
+        IconButton(
+          icon: const Icon(Icons.person, color: Colors.white),
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const ProfilePage()),
+            );
+          },
+        ),
+      ],
+    ),
+  )
+else
+  IconButton(
+    icon: const Icon(Icons.person, color: Colors.white),
+    onPressed: () {
+      Navigator.pushNamed(context, '/login');
+    },
+  ),
+
+
           IconButton(
             icon: const Icon(Icons.notifications, color: Colors.white),
             onPressed: () {
@@ -222,16 +236,16 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: 'Quản lý Lô',
           ),
         ],
+
       ),
       body: IndexedStack(index: _selectedIndex, children: _screens),
       bottomNavigationBar: BottomNavigationBar(
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Tổng quan'),
-          BottomNavigationBarItem(icon: Icon(Icons.grain), label: 'Giống'),
+          BottomNavigationBarItem(icon: Icon(Icons.auto_graph),label: 'Theo dõi sinh trưởng'),
           BottomNavigationBarItem(icon: Icon(Icons.calendar_today), label: 'Nhật ký'),
-          BottomNavigationBarItem(icon: Icon(Icons.notifications), label: 'Cảnh báo'), // ✅ icon chuông
-          BottomNavigationBarItem(icon: Icon(Icons.chat), label: 'AI Chat'),
-          BottomNavigationBarItem(icon: Icon(Icons.bar_chart), label: 'Sơ đồ'),
+          BottomNavigationBarItem(icon: Icon(Icons.notifications), label: 'Cảnh báo'), 
+          
         ],
         currentIndex: _selectedIndex,
         selectedItemColor: Colors.green,
