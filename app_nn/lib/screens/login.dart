@@ -16,69 +16,66 @@ class _LoginPageState extends State<LoginPage> {
   bool _isLoading = false;
 
   Future<void> _loginUser() async {
-    String username = _usernameController.text.trim();
-    String password = _passwordController.text.trim();
+  String username = _usernameController.text.trim();
+  String password = _passwordController.text.trim();
 
-    if (username.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Vui lòng nhập đầy đủ thông tin')));
-      return;
-    }
-
-    setState(() => _isLoading = true);
-
-    try {
-      var host = kIsWeb
-          ? 'localhost'
-          : '10.0.2.2'; // Thay '192.168.1.4' bằng '10.0.2.2' nếu dùng Emulator
-      var url = Uri.parse('http://$host:5000/login');
-      print("Sending username: '$username'"); // Log dữ liệu gửi
-      print("Sending password: '$password'");
-      print("Calling URL: $url");
-
-      var response = await http.post(
-        url,
-        headers: {"Content-Type": "application/json"},
-        body: json.encode({"username": username, "password": password}),
-      );
-
-      print("Response status: ${response.statusCode}");
-      print("Response body: ${response.body}");
-
-      var data = json.decode(response.body);
-
-      if (response.statusCode == 200 &&
-          data['message'] == 'Đăng nhập thành công') {
-        // Lưu thông tin đăng nhập vào SharedPreferences
-        SharedPreferences prefs = await SharedPreferences.getInstance();
-        await prefs.setString('username', username);
-        await prefs.setString('user_id', data['user_id']);
-
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Đăng nhập thành công')));
-        Navigator.pushReplacementNamed(context, '/lo');
-      } else if (data.containsKey('error')) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(data['error'] ?? 'Lỗi không xác định')),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Lỗi: ${response.statusCode} - ${data.toString()}'),
-          ),
-        );
-      }
-    } catch (e) {
-      print("Lỗi chi tiết: $e");
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Lỗi kết nối server: $e')));
-    }
-
-    setState(() => _isLoading = false);
+  if (username.isEmpty || password.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Vui lòng nhập đầy đủ thông tin')),
+    );
+    return;
   }
+
+  setState(() => _isLoading = true);
+
+  try {
+    var host = kIsWeb ? 'localhost' : '10.0.2.2';
+    var url = Uri.parse('http://$host:5000/login');
+
+    var response = await http.post(
+      url,
+      headers: {"Content-Type": "application/json"},
+      body: json.encode({"username": username, "password": password}),
+    );
+
+    var data = json.decode(response.body);
+
+    if (response.statusCode == 200 &&
+        data['message'] == 'Đăng nhập thành công') {
+      final userId = data['user_id'];
+
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString('user_id', userId);
+
+      // 👉 Gọi API /profile để lấy thêm username + email
+      var profileUrl = Uri.parse("http://$host:5000/profile/$userId");
+      var profileRes = await http.get(profileUrl);
+
+      if (profileRes.statusCode == 200) {
+        var profileData = json.decode(profileRes.body);
+
+        await prefs.setString('username', profileData['username']);
+        await prefs.setString('email', profileData['email']);
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Đăng nhập thành công')),
+      );
+      Navigator.pushReplacementNamed(context, '/lo');
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(data['error'] ?? 'Lỗi đăng nhập')),
+      );
+    }
+  } catch (e) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Lỗi kết nối server: $e')),
+    );
+  }
+
+  setState(() => _isLoading = false);
+}
+
 
   @override
   Widget build(BuildContext context) {
