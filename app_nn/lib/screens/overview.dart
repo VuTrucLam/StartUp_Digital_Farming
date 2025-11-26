@@ -578,100 +578,93 @@ class _OverviewScreenState extends State<OverviewScreen> {
               const SizedBox(height: 16),
               // Forecast & Advice Section
               ForecastAdviceCalendar(plotId: widget.plotId),
-              // ========================== Xuất lô Section ==========================
-              Container(
-                padding: EdgeInsets.all(16.0),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12.0),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.grey.withOpacity(0.2),
-                      spreadRadius: 2,
-                      blurRadius: 5,
-                    ),
-                  ],
-                ),
-                child: Stack(
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.note_alt, color: Colors.green, size: 24),
-                            SizedBox(width: 8),
-                            Text(
-                              'Xuất lô',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.green[700],
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 16),
-                        if (isExportLoading)
-                          const Center(child: CircularProgressIndicator())
-                        else if (exports.isEmpty)
-                          Text(
-                            "Chưa có dữ liệu xuất",
-                            style: TextStyle(color: Colors.grey),
-                          )
-                        else
-                          Column(
-                            children: exports.map((e) {
-                              final ratioStr = e['yield_ratio']
-                                  .toString()
-                                  .replaceAll('%', '');
-                              final ratio = double.tryParse(ratioStr) ?? 0;
-                              return Card(
-                                margin: const EdgeInsets.symmetric(vertical: 6),
-                                child: ListTile(
-                                  leading: Icon(
-                                    Icons.local_shipping,
-                                    color: Colors.teal,
-                                  ),
-                                  title: Text("Ngày: ${e['export_date']}"),
-                                  subtitle: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text("Số lượng: ${e['export_quantity']}"),
-                                      const SizedBox(height: 4),
-                                      Text("Tỷ lệ: ${e['yield_ratio']}"),
-                                      const SizedBox(height: 4),
-                                      LinearProgressIndicator(
-                                        value: ratio / 100,
-                                        minHeight: 8,
-                                        backgroundColor: Colors.grey[300],
-                                        color: Colors.green,
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text("Đánh giá: ${e['evaluation']}"),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                      ],
-                    ),
-                    if (exports.isEmpty)
-                      Positioned(
-                        top: 0,
-                        right: 0,
-                        child: FloatingActionButton(
-                          backgroundColor: Colors.green,
-                          mini: true,
-                          onPressed: () => _showInputDialog(context),
-                          child: Icon(Icons.add, color: Colors.white),
-                        ),
-                      ),
-                  ],
+              const SizedBox(height: 16), // thêm khoảng cách 
+ // ========================== Xuất lô Section ==========================
+Material(
+  color: Colors.transparent,
+  child: InkWell(
+    borderRadius: BorderRadius.circular(12.0),
+    onTap: () => _showInputDialog(context), // nhấp vào bất cứ chỗ nào của khung => mở dialog
+    child: Container(
+      padding: const EdgeInsets.all(16.0),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12.0),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.2),
+            spreadRadius: 2,
+            blurRadius: 5,
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.note_alt, color: Colors.green, size: 24),
+              const SizedBox(width: 8),
+              Text(
+                'Xuất lô',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.green[700],
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (isExportLoading)
+            const Center(child: CircularProgressIndicator())
+          else if (exports.isEmpty)
+            Text(
+              "Chưa có dữ liệu xuất",
+              style: TextStyle(color: Colors.grey),
+            )
+          else
+            Column(
+              children: exports.map((e) {
+                final ratioStr = e['yield_ratio']
+                    .toString()
+                    .replaceAll('%', '');
+                final ratio = double.tryParse(ratioStr) ?? 0;
+                return Card(
+                  margin: const EdgeInsets.symmetric(vertical: 6),
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.local_shipping,
+                      color: Colors.teal,
+                    ),
+                    title: Text("Ngày: ${e['export_date']}"),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text("Số lượng: ${e['export_quantity']}"),
+                        const SizedBox(height: 4),
+                        Text("Tỷ lệ: ${e['yield_ratio']}"),
+                        const SizedBox(height: 4),
+                        LinearProgressIndicator(
+                          value: ratio / 100,
+                          minHeight: 8,
+                          backgroundColor: Colors.grey[300],
+                          color: Colors.green,
+                        ),
+                        const SizedBox(height: 4),
+                        Text("Đánh giá: ${e['evaluation']}"),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+        ],
+      ),
+    ),
+  ),
+),
+
             ],
           ),
         ),

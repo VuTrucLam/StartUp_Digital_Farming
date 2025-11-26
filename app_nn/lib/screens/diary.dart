@@ -202,11 +202,12 @@ class _DiaryPageState extends State<DiaryPage> {
       ),
       body: Column(
         children: [
-          // Form thêm nhanh
+          // Form thêm nhanh responsive
           Padding(
             padding: const EdgeInsets.all(12.0),
             child: Column(
               children: [
+                // Row dropdown Hoạt động + Chi tiết
                 Row(
                   children: [
                     Expanded(
@@ -215,12 +216,16 @@ class _DiaryPageState extends State<DiaryPage> {
                         decoration: InputDecoration(
                           labelText: 'Hoạt động',
                           border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12)),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                         items: activities
                             .map((activity) => DropdownMenuItem(
                                   value: activity,
-                                  child: Text(activity),
+                                  child: Text(
+                                    activity,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ))
                             .toList(),
                         onChanged: (value) => setState(() {
@@ -228,6 +233,7 @@ class _DiaryPageState extends State<DiaryPage> {
                           selectedDetail = activityDetails[value]!.first;
                           quantityController.clear();
                         }),
+                        isExpanded: true,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -237,21 +243,28 @@ class _DiaryPageState extends State<DiaryPage> {
                         decoration: InputDecoration(
                           labelText: 'Chi tiết',
                           border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12)),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                         items: activityDetails[selectedActivity]!
                             .map((detail) => DropdownMenuItem(
                                   value: detail,
-                                  child: Text(detail),
+                                  child: Text(
+                                    detail,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ))
                             .toList(),
                         onChanged: (value) =>
                             setState(() => selectedDetail = value!),
+                        isExpanded: true,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
+
+                // Row TextField + Button
                 Row(
                   children: [
                     Expanded(
@@ -266,14 +279,21 @@ class _DiaryPageState extends State<DiaryPage> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    ElevatedButton(
-                      onPressed: _addTask,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green[400],
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
+                    Flexible(
+                      child: SizedBox(
+                        height: 48,
+                        child: ElevatedButton(
+                          onPressed: _addTask,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.green[400],
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: const FittedBox(
+                            child: Text('Thêm'),
+                          ),
+                        ),
                       ),
-                      child: const Text('Thêm'),
                     ),
                   ],
                 ),
@@ -331,7 +351,7 @@ class _DiaryPageState extends State<DiaryPage> {
                             child: Padding(
                               padding: const EdgeInsets.all(12.0),
                               child: Column(
-                                mainAxisSize: MainAxisSize.min, // tránh overflow
+                                mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment:
                                     CrossAxisAlignment.start,
                                 children: [
@@ -350,9 +370,7 @@ class _DiaryPageState extends State<DiaryPage> {
                                       Text(
                                         _dateFormatter.format(
                                             DateTime.parse(task.date
-                                                .split('/')
-                                                .reversed
-                                                .join('-'))),
+                                                .split('/').reversed.join('-'))),
                                         style: TextStyle(
                                           fontSize: 14,
                                           color: Colors.green[700],
