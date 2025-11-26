@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-
 import '../service/api_service.dart';
-
 
 class ChatAIPage extends StatefulWidget {
   const ChatAIPage({super.key});
@@ -31,6 +29,7 @@ class _ChatAIPageState extends State<ChatAIPage> {
       messages.add({"sender": "user", "text": text});
       _isLoading = true;
     });
+
     _controller.clear();
     _scrollToBottom();
 
@@ -45,9 +44,7 @@ class _ChatAIPageState extends State<ChatAIPage> {
       });
     }
 
-    setState(() {
-      _isLoading = false;
-    });
+    setState(() => _isLoading = false);
     _scrollToBottom();
   }
 
@@ -71,8 +68,11 @@ class _ChatAIPageState extends State<ChatAIPage> {
         margin: const EdgeInsets.symmetric(vertical: 4),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isAI ? Colors.white : Colors.blue[100],
+          color: isAI ? Colors.white : const Color(0xFFE0F7E9), // xanh nhạt
           borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isAI ? Colors.grey[300]! : const Color(0xFF16B73C),
+          ),
         ),
         child: Text(text, style: const TextStyle(fontSize: 14)),
       ),
@@ -81,15 +81,17 @@ class _ChatAIPageState extends State<ChatAIPage> {
 
   @override
   Widget build(BuildContext context) {
+    const green = Color(0xFF16B73C);
+
     return Scaffold(
       backgroundColor: Colors.grey[100],
       body: SafeArea(
         child: Column(
           children: [
-            // Header
+            // HEADER MÀU XANH LÁ
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: const BoxDecoration(color: Colors.blue),
+              decoration: const BoxDecoration(color: green),
               child: Row(
                 children: [
                   Container(
@@ -98,8 +100,7 @@ class _ChatAIPageState extends State<ChatAIPage> {
                       color: Colors.white.withOpacity(0.2),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child:
-                        const Icon(Icons.support_agent, color: Colors.white),
+                    child: const Icon(Icons.support_agent, color: Colors.white),
                   ),
                   const SizedBox(width: 8),
                   Column(
@@ -108,24 +109,25 @@ class _ChatAIPageState extends State<ChatAIPage> {
                       const Text(
                         "Trợ Lý AI Cà Phê",
                         style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                            fontSize: 16),
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          fontSize: 16,
+                        ),
                       ),
                       Row(
                         children: [
                           const Text(
                             "Chuyên gia tư vấn 24/7",
-                            style:
-                                TextStyle(color: Colors.white70, fontSize: 12),
+                            style: TextStyle(color: Colors.white70, fontSize: 12),
                           ),
                           const SizedBox(width: 6),
                           Container(
                             width: 8,
                             height: 8,
                             decoration: BoxDecoration(
-                                color: Colors.green,
-                                borderRadius: BorderRadius.circular(50)),
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(50),
+                            ),
                           ),
                         ],
                       ),
@@ -135,7 +137,7 @@ class _ChatAIPageState extends State<ChatAIPage> {
               ),
             ),
 
-            // Nội dung chat
+            // NỘI DUNG CHAT
             Expanded(
               child: ListView.builder(
                 controller: _scrollController,
@@ -150,18 +152,16 @@ class _ChatAIPageState extends State<ChatAIPage> {
               ),
             ),
 
-            // Thanh nhập + gợi ý
+            // THANH NHẬP + GỢI Ý
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: Colors.white,
-                border: Border(
-                  top: BorderSide(color: Colors.grey[300]!),
-                ),
+                border: Border(top: BorderSide(color: Colors.grey[300]!)),
               ),
               child: Column(
                 children: [
-                  // Thanh nhập tin nhắn
+                  // THANH NHẬP TIN NHẮN
                   Row(
                     children: [
                       Expanded(
@@ -185,13 +185,12 @@ class _ChatAIPageState extends State<ChatAIPage> {
                       ),
                       const SizedBox(width: 6),
                       GestureDetector(
-                        onTap: _isLoading
-                            ? null
-                            : () => sendMessage(_controller.text),
+                        onTap:
+                            _isLoading ? null : () => sendMessage(_controller.text),
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: const BoxDecoration(
-                            color: Colors.blue,
+                            color: green,
                             shape: BoxShape.circle,
                           ),
                           child: _isLoading
@@ -209,9 +208,10 @@ class _ChatAIPageState extends State<ChatAIPage> {
                       ),
                     ],
                   ),
+
                   const SizedBox(height: 8),
 
-                  // Nút gợi ý
+                  // NÚT GỢI Ý
                   Wrap(
                     spacing: 6,
                     runSpacing: 4,
@@ -222,7 +222,7 @@ class _ChatAIPageState extends State<ChatAIPage> {
                       _quickButton("Chọn giống"),
                       _quickButton("Thời điểm hạ"),
                     ],
-                  )
+                  ),
                 ],
               ),
             )
@@ -236,15 +236,16 @@ class _ChatAIPageState extends State<ChatAIPage> {
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
         backgroundColor: Colors.white,
-        side: const BorderSide(color: Colors.grey),
-        padding:
-            const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        side: const BorderSide(color: Color(0xFF16B73C)),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       ),
       onPressed: () {
         if (!_isLoading) sendMessage(text);
       },
-      child: Text(text,
-          style: const TextStyle(fontSize: 13, color: Colors.black)),
+      child: Text(
+        text,
+        style: const TextStyle(fontSize: 13, color: Color(0xFF16B73C)),
+      ),
     );
   }
 }
