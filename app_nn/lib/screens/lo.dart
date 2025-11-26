@@ -1,5 +1,6 @@
 // lib/pages/lo_page.dart
 import 'dart:convert';
+import 'package:app_nn/screens/plan_market.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -61,7 +62,7 @@ class _LoPageState extends State<LoPage> {
     // KHÔNG dùng MediaQuery ở đây → an toàn 100%
     _pages = [
       const _LuongTab(),                                          // Tab 0
-      const MarketPage(key: PageStorageKey('market')),           // Tab 1
+      const PlantMarketPage(key: PageStorageKey('market')),         // Tab 1
       const ChatAIPage1(key: PageStorageKey('chat_ai')),          // Tab 2
       const ForumPage(key: PageStorageKey('forum')),             // Tab 3 - Diễn đàn
       const AccountPage(key: PageStorageKey('account')),         // Tab 4
