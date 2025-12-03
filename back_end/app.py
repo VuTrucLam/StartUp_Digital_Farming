@@ -895,6 +895,21 @@ def _background_notifications_task():
             print("❌ Lỗi khi sinh notification tự động:", e)
         time.sleep(300)  # 300s = 5 phút
 
+#================= profile =================
+@app.route("/profile/<user_id>", methods=["GET"])
+def profile(user_id):
+    try:
+        user = collection.find_one({"_id": ObjectId(user_id)})
+        if not user:
+            return json_utf8({"error": "Không tìm thấy user"}, 404)
+
+        return json_utf8({
+            "username": user["username"],
+            "email": user["email"]
+        })
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+
 
 # ================== MAIN ==================
 if __name__ == "__main__":
