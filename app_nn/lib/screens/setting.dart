@@ -10,14 +10,22 @@ class _SettingsPageState extends State<SettingsPage> {
   bool autoWatering = false;
   String wateringFrequency = "Mỗi ngày";
   TimeOfDay wateringTime = TimeOfDay(hour: 6, minute: 0);
-  String waterAmount = "5 lít";
+  double waterAmount = 5;
+  String waterUnit = "lít";
 
   // ==== GIÁM SÁT ====
   bool liveMonitoring = true;
-  String updateInterval = "1 phút";
-  String alertTemp = "35°C";
-  String alertAirHumidity = "80%";
-  String alertSoilHumidity = "30%";
+  int updateInterval = 1;
+  String intervalUnit = "phút";
+
+  double alertTemp = 35;
+  String tempUnit = "°C";
+
+  double alertAirHumidity = 80;
+  String airHumidityUnit = "%";
+
+  double alertSoilHumidity = 30;
+  String soilHumidityUnit = "%";
 
   // ==== HỆ THỐNG ====
   String language = "Tiếng Việt";
@@ -28,7 +36,8 @@ class _SettingsPageState extends State<SettingsPage> {
   // ==== THÔNG TIN ỨNG DỤNG ====
   String version = "1.0.0";
   String lastUpdate = "10/08/2025";
-  String storage = "25 MB";
+  double storage = 25;
+  String storageUnit = "MB";
 
   final Color green = Color(0xFF00C853);
   final Color greyBorder = Colors.grey.shade300;
@@ -54,12 +63,14 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  Widget buildDropdownTile(String title, String value, List<String> options, Function(String?) onChanged) {
+  Widget buildDropdownTile(
+      String title, String value, List<String> options, Function(String?) onChanged) {
     return ListTile(
       title: Text(title),
       trailing: DropdownButton<String>(
-        value: value,
+        value: options.contains(value) ? value : null, // tránh lỗi
         items: options
+            .toSet() // loại trùng
             .map((e) => DropdownMenuItem<String>(value: e, child: Text(e)))
             .toList(),
         onChanged: onChanged,
@@ -67,19 +78,30 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  Widget buildTextFieldTile(String title, String value, Function(String) onChanged) {
+  Widget buildNumberFieldTile(
+      String title, double value, String unit, Function(String) onChanged) {
     return ListTile(
       title: Text(title),
       trailing: SizedBox(
-        width: 80,
-        child: TextField(
-          decoration: InputDecoration(
-            border: OutlineInputBorder(),
-            isDense: true,
-          ),
-          textAlign: TextAlign.center,
-          controller: TextEditingController(text: value),
-          onChanged: onChanged,
+        width: 120,
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                decoration: InputDecoration(
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                keyboardType: TextInputType.number,
+                textAlign: TextAlign.center,
+                controller:
+                    TextEditingController(text: value.toStringAsFixed(0)), // bỏ .0
+                onChanged: onChanged,
+              ),
+            ),
+            SizedBox(width: 4),
+            Text(unit),
+          ],
         ),
       ),
     );
@@ -132,7 +154,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 "Mỗi ngày",
                 "2 ngày/lần",
                 "1 tuần/lần"
-              ], (val) => setState(() => wateringFrequency = val ?? wateringFrequency)),
+              ],
+                  (val) => setState(
+                      () => wateringFrequency = val ?? wateringFrequency)),
               ListTile(
                 title: Text("Giờ tưới"),
                 trailing: TextButton(
@@ -140,33 +164,53 @@ class _SettingsPageState extends State<SettingsPage> {
                   child: Text("${wateringTime.format(context)}"),
                 ),
               ),
-              buildDropdownTile("Lượng nước", waterAmount,
-                  ["3 lít", "5 lít", "10 lít"],
-                  (val) => setState(() => waterAmount = val ?? waterAmount)),
+              buildDropdownTile(
+                  "Lượng nước",
+                  "${waterAmount.toStringAsFixed(0)} $waterUnit", // chuẩn format
+                  ["3 lít", "5 lít", "10 lít"], (val) {
+                if (val != null) {
+                  final parts = val.split(" ");
+                  setState(() {
+                    waterAmount = double.tryParse(parts[0]) ?? waterAmount;
+                    waterUnit = parts[1];
+                  });
+                }
+              }),
             ]),
 
             // ==== GIÁM SÁT ====
             buildSection("Giám Sát", Icons.remove_red_eye, [
               buildSwitchTile("Theo dõi thời gian thực", liveMonitoring,
                   (val) => setState(() => liveMonitoring = val)),
-              buildDropdownTile("Khoảng thời gian cập nhật", updateInterval,
-                  ["30 giây", "1 phút", "5 phút"],
-                  (val) => setState(() => updateInterval = val ?? updateInterval)),
-              buildTextFieldTile("Ngưỡng nhiệt độ cảnh báo", alertTemp,
-                  (val) => setState(() => alertTemp = val)),
-              buildTextFieldTile("Ngưỡng độ ẩm không khí", alertAirHumidity,
-                  (val) => setState(() => alertAirHumidity = val)),
-              buildTextFieldTile("Ngưỡng độ ẩm đất", alertSoilHumidity,
-                  (val) => setState(() => alertSoilHumidity = val)),
+              buildDropdownTile("Khoảng thời gian cập nhật",
+                  "$updateInterval $intervalUnit", ["30 giây", "1 phút", "5 phút"],
+                  (val) {
+                if (val != null) {
+                  final parts = val.split(" ");
+                  setState(() {
+                    updateInterval = int.tryParse(parts[0]) ?? updateInterval;
+                    intervalUnit = parts[1];
+                  });
+                }
+              }),
+              buildNumberFieldTile("Ngưỡng nhiệt độ cảnh báo", alertTemp, tempUnit,
+                  (val) => setState(
+                      () => alertTemp = double.tryParse(val) ?? alertTemp)),
+              buildNumberFieldTile("Ngưỡng độ ẩm không khí", alertAirHumidity,
+                  airHumidityUnit,
+                  (val) => setState(() =>
+                      alertAirHumidity = double.tryParse(val) ?? alertAirHumidity)),
+              buildNumberFieldTile("Ngưỡng độ ẩm đất", alertSoilHumidity,
+                  soilHumidityUnit,
+                  (val) => setState(() =>
+                      alertSoilHumidity = double.tryParse(val) ?? alertSoilHumidity)),
             ]),
 
             // ==== HỆ THỐNG ====
             buildSection("Hệ Thống", Icons.settings, [
-              buildDropdownTile("Ngôn ngữ", language,
-                  ["Tiếng Việt", "English"],
+              buildDropdownTile("Ngôn ngữ", language, ["Tiếng Việt", "English"],
                   (val) => setState(() => language = val ?? language)),
-              buildDropdownTile("Giao diện", theme,
-                  ["Sáng", "Tối"],
+              buildDropdownTile("Giao diện", theme, ["Sáng", "Tối"],
                   (val) => setState(() => theme = val ?? theme)),
               buildSwitchTile("Sao lưu tự động", autoBackup,
                   (val) => setState(() => autoBackup = val)),
@@ -186,7 +230,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               ListTile(
                 title: Text("Dung lượng"),
-                trailing: Text(storage),
+                trailing: Text("$storage $storageUnit"),
               ),
               ListTile(
                 title: Text("Kiểm tra cập nhật"),
@@ -227,7 +271,8 @@ class _SettingsPageState extends State<SettingsPage> {
                                     content: Text("Đã xóa tất cả dữ liệu!")),
                               );
                             },
-                            child: Text("Xóa", style: TextStyle(color: Colors.red))),
+                            child: Text("Xóa",
+                                style: TextStyle(color: Colors.red))),
                       ],
                     ),
                   );
