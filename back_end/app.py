@@ -306,6 +306,18 @@ def create_plot():
         "expected_harvest": expected_harvest
     }, 201)
 
+@app.route("/plot/<plot_id>", methods=["GET"])
+def get_plot_detail(plot_id):
+    try:
+        plot = plots_col.find_one({"_id": ObjectId(plot_id)})
+        if not plot:
+            return json_utf8({"error": "Plot không tồn tại"}, 404)
+        plot["_id"] = str(plot["_id"])
+        plot["bed_id"] = str(plot["bed_id"])
+        return json_utf8({"plot": plot}, 200)
+    except Exception as e:
+        return json_utf8({"error": str(e)}, 500)
+
 @app.route("/plots/<bed_id>", methods=["GET"])
 def get_plots_by_bed(bed_id):
     try:
@@ -328,17 +340,6 @@ def get_plots_by_bed(bed_id):
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
-@app.route("/plot/<plot_id>", methods=["GET"])
-def get_plot_detail(plot_id):
-    try:
-        plot = plots_col.find_one({"_id": ObjectId(plot_id)})
-        if not plot:
-            return json_utf8({"error": "Plot không tồn tại"}, 404)
-        plot["_id"] = str(plot["_id"])
-        plot["user_id"] = str(plot["user_id"])
-        return json_utf8({"plot": plot}, 200)
-    except Exception as e:
-        return json_utf8({"error": str(e)}, 500)
 
 @app.route("/plots/<plot_id>", methods=["DELETE"])
 def delete_plot(plot_id):
@@ -727,6 +728,16 @@ def create_export():
 
     inserted = harvest_exports.insert_one(doc)
 
+    plots_col.update_one(
+        {"_id": ObjectId(plot_id)},
+        {
+            "$set": {
+                "status": "Đã xuất",          # bạn có thể đổi tên nếu muốn
+                "exported_at": export_date_str # lưu theo YYYY-MM-DD
+            }
+        }
+    )
+
     # Trả về thông tin chi tiết
     return json_utf8({
         "message": "Thêm xuất thành công",
@@ -771,20 +782,34 @@ def get_user_exported_plots(user_id):
         if not user:
             return json_utf8({"error": "User không tồn tại"}, 404)
 
-        # lấy tất cả lô của user
-        plots = list(plots_col.find({"user_id": ObjectId(user_id)}))
+        # 1. Lấy tất cả luống thuộc user
+        beds = list(beds_col.find({"user_id": ObjectId(user_id)}))
+        bed_ids = [b["_id"] for b in beds]
+
+        if not bed_ids:
+            return json_utf8({"message": "User chưa có luống"}, 404)
+
+        # 2. Lấy tất cả lô thuộc các luống này
+        plots = list(plots_col.find({"bed_id": {"$in": bed_ids}}))
+
+        if not plots:
+            return json_utf8({"message": "User chưa có lô nào"}, 404)
+
         result = []
 
+        # 3. Lấy bản ghi xuất mới nhất theo từng lô
         for plot in plots:
-            # tìm bản ghi xuất (nếu không có thì bỏ qua)
             export = harvest_exports.find_one(
-                {"plot_id": plot["_id"]}, sort=[("export_date", -1)]
+                {"plot_id": plot["_id"]},
+                sort=[("export_date", -1)]
             )
+
             if not export:
-                continue  # bỏ qua lô chưa xuất
+                continue  # lô chưa xuất thì bỏ qua
 
             result.append({
                 "plot_name": plot["name"],
+                "bed_id": str(plot["bed_id"]),
                 "date_planted": plot.get("date_planted"),
                 "export_date": export["export_date"].strftime("%d/%m/%Y"),
                 "yield_ratio": export.get("yield_ratio"),
@@ -795,6 +820,7 @@ def get_user_exported_plots(user_id):
 
     except Exception as e:
         return json_utf8({"error": str(e)}, 500)
+
 
 # ================== NOTIFICATIONS (CHUẨN HÓA) ==================
 import threading
