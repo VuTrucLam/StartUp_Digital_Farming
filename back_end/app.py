@@ -392,7 +392,7 @@ def add_height_log():
 def get_height_growth_rate(plot_id):
     logs = list(growth_height_logs.find(
         {"plot_id": ObjectId(plot_id)},
-        {"_id": 0, "date": 1, "growth_rate": 1}
+        {"_id": 0, "date": 1, "growth_rate": 1, "height": 1}
     ).sort("date", 1))
 
     if not logs:
@@ -440,7 +440,7 @@ def add_leaf_log():
 def get_leaf_growth_rate(plot_id):
     logs = list(growth_leaf_logs.find(
         {"plot_id": ObjectId(plot_id)},
-        {"_id": 0, "date": 1, "growth_rate": 1}
+        {"_id": 0, "date": 1, "growth_rate": 1, "leaf_pairs": 1}
     ).sort("date", 1))
 
     if not logs:
@@ -488,7 +488,7 @@ def add_health_log():
 def get_health_growth_rate(plot_id):
     logs = list(growth_health_logs.find(
         {"plot_id": ObjectId(plot_id)},
-        {"_id": 0, "date": 1, "growth_rate": 1}
+        {"_id": 0, "date": 1, "growth_rate": 1, "healthy_trees": 1}
     ).sort("date", 1))
 
     if not logs:
@@ -732,8 +732,8 @@ def create_export():
         {"_id": ObjectId(plot_id)},
         {
             "$set": {
-                "status": "Đã xuất",          # bạn có thể đổi tên nếu muốn
-                "exported_at": export_date_str # lưu theo YYYY-MM-DD
+                "status": "Đã xuất",    
+                "exported_at": export_date_str 
             }
         }
     )

@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
-
 // Các màn hình
 import 'screens/chat_ai.dart';
 import 'screens/lo.dart';
@@ -17,7 +16,6 @@ import 'screens/register.dart';
 import 'screens/setting.dart';
 import 'screens/splash_screen.dart';
 import 'screens/profile.dart';
-
 
 // Notification mới
 import 'screens/notifications.dart'; // ✅ NotificationPage
@@ -88,9 +86,9 @@ class _HomeScreenState extends State<HomeScreen> {
       plotName = prefs.getString('selected_plot_name');
       _screens = [
         OverviewScreen(plotId: plotId ?? ""),
-        GrowthTrackingPage(),
+        GrowthTrackingPage(plotId: plotId ?? ""),
         DiaryPage(plotId: plotId ?? ""),
-        const NotificationPage(), 
+        const NotificationPage(),
         ChatAIPage(),
         GardenMapPage(),
       ];
@@ -174,44 +172,45 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Text(
               plotName != null && plotName!.isNotEmpty
-            ? 'Quản lý lô: $plotName'
-            : 'Quản lý lô',
-        style: const TextStyle(fontSize: 20),
-        ),
+                  ? 'Quản lý lô: $plotName'
+                  : 'Quản lý lô',
+              style: const TextStyle(fontSize: 20),
+            ),
           ],
         ),
         backgroundColor: const Color.fromARGB(255, 109, 205, 117),
         actions: [
-  if (_isLoggedIn)
-  Padding(
-    padding: const EdgeInsets.only(right: 8.0),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          username,
-          style: const TextStyle(fontSize: 16, color: Colors.white),
-        ),
-        IconButton(
-          icon: const Icon(Icons.person, color: Colors.white),
-          onPressed: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const ProfilePage()),
-            );
-          },
-        ),
-      ],
-    ),
-  )
-else
-  IconButton(
-    icon: const Icon(Icons.person, color: Colors.white),
-    onPressed: () {
-      Navigator.pushNamed(context, '/login');
-    },
-  ),
-
+          if (_isLoggedIn)
+            Padding(
+              padding: const EdgeInsets.only(right: 8.0),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    username,
+                    style: const TextStyle(fontSize: 16, color: Colors.white),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.person, color: Colors.white),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const ProfilePage(),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.person, color: Colors.white),
+              onPressed: () {
+                Navigator.pushNamed(context, '/login');
+              },
+            ),
 
           IconButton(
             icon: const Icon(Icons.notifications, color: Colors.white),
@@ -236,16 +235,23 @@ else
             tooltip: 'Quản lý Lô',
           ),
         ],
-
       ),
       body: IndexedStack(index: _selectedIndex, children: _screens),
       bottomNavigationBar: BottomNavigationBar(
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Tổng quan'),
-          BottomNavigationBarItem(icon: Icon(Icons.auto_graph),label: 'Theo dõi sinh trưởng'),
-          BottomNavigationBarItem(icon: Icon(Icons.calendar_today), label: 'Nhật ký'),
-          BottomNavigationBarItem(icon: Icon(Icons.notifications), label: 'Cảnh báo'), 
-          
+          BottomNavigationBarItem(
+            icon: Icon(Icons.auto_graph),
+            label: 'Theo dõi sinh trưởng',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.calendar_today),
+            label: 'Nhật ký',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.notifications),
+            label: 'Cảnh báo',
+          ),
         ],
         currentIndex: _selectedIndex,
         selectedItemColor: Colors.green,
