@@ -146,6 +146,22 @@ def login():
         return json_utf8({"message": "Đăng nhập thành công", "user_id": str(user["_id"])})
     return json_utf8({"error": "Sai mật khẩu"}, 401)
 
+@app.route("/user/<user_id>", methods=["GET"])
+def get_user_info(user_id):
+    try:
+        user = collection.find_one({"_id": ObjectId(user_id)})
+    except Exception:
+        return json_utf8({"error": "user_id không hợp lệ"}, 400)
+
+    if not user:
+        return json_utf8({"error": "Không tìm thấy người dùng"}, 404)
+
+    return json_utf8({
+        "username": user.get("username"),
+        "email": user.get("email")
+    }, 200)
+
+
 # ================== SOURCES ==================
 @app.route("/update-sources", methods=["POST"])
 def update_sources():
@@ -188,27 +204,85 @@ def ask():
 
 # ================== COLLECTIONS ==================
 users_col = db["lp177529"]
+beds_col = db["beds"]
 plots_col = db["plots"]
+growth_height_logs = db["growth_height_logs"]
+growth_leaf_logs = db["growth_leaf_logs"]
+growth_health_logs = db["growth_health_logs"]
 care_logs_col = db["care_logs"]
 collection_col = db["collections"]
 suggestions = db["suggestions"]
 harvest_exports = db["harvest_exports"]
 
+# ================== BEDS ==================
+@app.route("/beds", methods=["POST"])
+def create_bed():
+    data = request.get_json(silent=True) or {}
+    user_id = data.get("user_id")
+    name = data.get("name")
+    area = data.get("area")
+
+    if not user_id or not name or not area:
+        return jsonify({"error": "Thiếu user_id, name hoặc area"}), 400
+
+    if not users_col.find_one({"_id": ObjectId(user_id)}):
+        return jsonify({"error": "User không tồn tại"}), 404
+
+    bed = {
+        "user_id": ObjectId(user_id),
+        "name": name,
+        "area": area,
+        "created_at": datetime.now().strftime("%d/%m/%Y")
+    }
+
+    inserted = beds_col.insert_one(bed)
+
+    return jsonify({
+        "message": "Thêm luống thành công",
+        "bed_id": str(inserted.inserted_id),
+        "name": name,
+        "area": area,
+        "created_at": bed["created_at"]
+    }), 201
+
+@app.route("/beds/<user_id>", methods=["GET"])
+def get_beds_by_user(user_id):
+    try:
+        if not users_col.find_one({"_id": ObjectId(user_id)}):
+            return jsonify({"error": "User không tồn tại"}), 404
+
+        beds = list(beds_col.find({"user_id": ObjectId(user_id)}))
+
+        for bed in beds:
+            bed["_id"] = str(bed["_id"])
+            bed["user_id"] = str(bed["user_id"])
+
+        return jsonify({
+            "user_id": user_id,
+            "total_beds": len(beds),
+            "beds": beds
+        }), 200
+
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
 # ================== PLOTS ==================
 @app.route("/plots", methods=["POST"])
 def create_plot():
     data = request.get_json(silent=True) or {}
-    user_id = data.get("user_id")
+    bed_id = data.get("bed_id")
     name = data.get("name")
     date_planted = data.get("date_planted")
     tree_count = data.get("tree_count")
     variety = data.get("variety")
     status = data.get("status", "active")
 
-    if not user_id or not name or not date_planted:
-        return json_utf8({"error": "Thiếu user_id, name hoặc date_planted"}, 400)
-    if not users_col.find_one({"_id": ObjectId(user_id)}):
-        return json_utf8({"error": "User không tồn tại"}, 404)
+    if not bed_id or not name or not date_planted:
+        return jsonify({"error": "Thiếu bed_id, name hoặc date_planted"}), 400
+    bed = beds_col.find_one({"_id": ObjectId(bed_id)})
+    if not bed:
+        return jsonify({"error": "Luống không tồn tại"}), 404
 
     try:
         planted_dt = datetime.strptime(date_planted, "%d/%m/%Y")
@@ -217,7 +291,7 @@ def create_plot():
         return json_utf8({"error": "Sai định dạng ngày (dùng dd/mm/yyyy)"}, 400)
 
     plot = {
-        "user_id": ObjectId(user_id),
+        "bed_id": ObjectId(bed_id),
         "name": name,
         "date_planted": date_planted,
         "expected_harvest": expected_harvest,
@@ -232,19 +306,6 @@ def create_plot():
         "expected_harvest": expected_harvest
     }, 201)
 
-@app.route("/plots/<user_id>", methods=["GET"])
-def get_plots_by_user(user_id):
-    try:
-        if not users_col.find_one({"_id": ObjectId(user_id)}):
-            return json_utf8({"error": "User không tồn tại"}, 404)
-        plots = list(plots_col.find({"user_id": ObjectId(user_id)}))
-        for plot in plots:
-            plot["_id"] = str(plot["_id"])
-            plot["user_id"] = str(plot["user_id"])
-        return json_utf8({"plots": plots}, 200)
-    except Exception as e:
-        return json_utf8({"error": str(e)}, 500)
-
 @app.route("/plot/<plot_id>", methods=["GET"])
 def get_plot_detail(plot_id):
     try:
@@ -252,10 +313,33 @@ def get_plot_detail(plot_id):
         if not plot:
             return json_utf8({"error": "Plot không tồn tại"}, 404)
         plot["_id"] = str(plot["_id"])
-        plot["user_id"] = str(plot["user_id"])
+        plot["bed_id"] = str(plot["bed_id"])
         return json_utf8({"plot": plot}, 200)
     except Exception as e:
         return json_utf8({"error": str(e)}, 500)
+
+@app.route("/plots/<bed_id>", methods=["GET"])
+def get_plots_by_bed(bed_id):
+    try:
+        bed = beds_col.find_one({"_id": ObjectId(bed_id)})
+        if not bed:
+            return jsonify({"error": "Luống không tồn tại"}), 404
+        
+        plots = list(plots_col.find({"bed_id": ObjectId(bed_id)}))
+
+        for plot in plots:
+            plot["_id"] = str(plot["_id"])
+            plot["bed_id"] = str(plot["bed_id"])
+
+        return jsonify({
+            "bed_id": bed_id,
+            "bed_name": bed["name"],
+            "plots": plots
+        }), 200
+
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
 
 @app.route("/plots/<plot_id>", methods=["DELETE"])
 def delete_plot(plot_id):
@@ -268,6 +352,153 @@ def delete_plot(plot_id):
         return json_utf8({"message": "Xóa lô thành công"})
     except Exception as e:
         return json_utf8({"error": f"Lỗi khi xóa lô: {str(e)}"}, 500)
+
+# ================== GROWTH LOGS ==================
+
+@app.route("/growth/height", methods=["POST"])
+def add_height_log():
+    data = request.get_json(silent=True) or {}
+    plot_id = data.get("plot_id")
+    date = data.get("date")
+    height = data.get("height")
+
+    if not plot_id or not date or height is None:
+        return json_utf8({"error": "Thiếu plot_id, date hoặc height"}, 400)
+
+    prev = growth_height_logs.find_one({"plot_id": ObjectId(plot_id)}, sort=[("date", -1)])
+
+    def calc_growth(cur, prev):
+        if prev is None or prev == 0:
+            return None
+        return round(((cur - prev) / prev) * 100, 2)
+
+    growth_rate = calc_growth(height, prev.get("height")) if prev else None
+
+    doc = {
+        "plot_id": ObjectId(plot_id),
+        "date": date,
+        "height": height,
+        "growth_rate": growth_rate
+    }
+    inserted = growth_height_logs.insert_one(doc)
+
+    return json_utf8({
+        "message": "Đã thêm nhật ký chiều cao",
+        "log_id": str(inserted.inserted_id),
+        "growth_rate": growth_rate
+    }, 201)
+
+@app.route("/growth/height-rate/<plot_id>", methods=["GET"])
+def get_height_growth_rate(plot_id):
+    logs = list(growth_height_logs.find(
+        {"plot_id": ObjectId(plot_id)},
+        {"_id": 0, "date": 1, "growth_rate": 1, "height": 1}
+    ).sort("date", 1))
+
+    if not logs:
+        return json_utf8({"message": "Chưa có dữ liệu chiều cao cho lô này"}, 404)
+
+    return json_utf8({
+        "plot_id": plot_id,
+        "growth_height_rate": logs
+    }, 200)
+
+@app.route("/growth/leaf", methods=["POST"])
+def add_leaf_log():
+    data = request.get_json(silent=True) or {}
+    plot_id = data.get("plot_id")
+    date = data.get("date")
+    leaf_pairs = data.get("leaf_pairs")
+
+    if not plot_id or not date or leaf_pairs is None:
+        return json_utf8({"error": "Thiếu plot_id, date hoặc leaf_pairs"}, 400)
+
+    prev = growth_leaf_logs.find_one({"plot_id": ObjectId(plot_id)}, sort=[("date", -1)])
+
+    def calc_growth(cur, prev):
+        if prev is None or prev == 0:
+            return None
+        return round(((cur - prev) / prev) * 100, 2)
+
+    growth_rate = calc_growth(leaf_pairs, prev.get("leaf_pairs")) if prev else None
+
+    doc = {
+        "plot_id": ObjectId(plot_id),
+        "date": date,
+        "leaf_pairs": leaf_pairs,
+        "growth_rate": growth_rate
+    }
+    inserted = growth_leaf_logs.insert_one(doc)
+
+    return json_utf8({
+        "message": "Đã thêm nhật ký số cặp lá",
+        "log_id": str(inserted.inserted_id),
+        "growth_rate": growth_rate
+    }, 201)
+
+@app.route("/growth/leaf-rate/<plot_id>", methods=["GET"])
+def get_leaf_growth_rate(plot_id):
+    logs = list(growth_leaf_logs.find(
+        {"plot_id": ObjectId(plot_id)},
+        {"_id": 0, "date": 1, "growth_rate": 1, "leaf_pairs": 1}
+    ).sort("date", 1))
+
+    if not logs:
+        return json_utf8({"message": "Chưa có dữ liệu lá cho lô này"}, 404)
+
+    return json_utf8({
+        "plot_id": plot_id,
+        "growth_leaf_rate": logs
+    }, 200)
+
+@app.route("/growth/health", methods=["POST"])
+def add_health_log():
+    data = request.get_json(silent=True) or {}
+    plot_id = data.get("plot_id")
+    date = data.get("date")
+    healthy_trees = data.get("healthy_trees")
+
+    if not plot_id or not date or healthy_trees is None:
+        return json_utf8({"error": "Thiếu plot_id, date hoặc healthy_trees"}, 400)
+
+    prev = growth_health_logs.find_one({"plot_id": ObjectId(plot_id)}, sort=[("date", -1)])
+
+    def calc_growth(cur, prev):
+        if prev is None or prev == 0:
+            return None
+        return round(((cur - prev) / prev) * 100, 2)
+
+    growth_rate = calc_growth(healthy_trees, prev.get("healthy_trees")) if prev else None
+
+    doc = {
+        "plot_id": ObjectId(plot_id),
+        "date": date,
+        "healthy_trees": healthy_trees,
+        "growth_rate": growth_rate
+    }
+    inserted = growth_health_logs.insert_one(doc)
+
+    return json_utf8({
+        "message": "Đã thêm nhật ký số cây khỏe",
+        "log_id": str(inserted.inserted_id),
+        "growth_rate": growth_rate
+    }, 201)
+
+@app.route("/growth/health-rate/<plot_id>", methods=["GET"])
+def get_health_growth_rate(plot_id):
+    logs = list(growth_health_logs.find(
+        {"plot_id": ObjectId(plot_id)},
+        {"_id": 0, "date": 1, "growth_rate": 1, "healthy_trees": 1}
+    ).sort("date", 1))
+
+    if not logs:
+        return json_utf8({"message": "Chưa có dữ liệu cây khỏe cho lô này"}, 404)
+
+    return json_utf8({
+        "plot_id": plot_id,
+        "growth_health_rate": logs
+    }, 200)
+
 
 # ================== CARE LOGS ==================
 @app.route("/care_logs", methods=["POST"])
@@ -497,6 +728,16 @@ def create_export():
 
     inserted = harvest_exports.insert_one(doc)
 
+    plots_col.update_one(
+        {"_id": ObjectId(plot_id)},
+        {
+            "$set": {
+                "status": "Đã xuất",    
+                "exported_at": export_date_str 
+            }
+        }
+    )
+
     # Trả về thông tin chi tiết
     return json_utf8({
         "message": "Thêm xuất thành công",
@@ -541,20 +782,34 @@ def get_user_exported_plots(user_id):
         if not user:
             return json_utf8({"error": "User không tồn tại"}, 404)
 
-        # lấy tất cả lô của user
-        plots = list(plots_col.find({"user_id": ObjectId(user_id)}))
+        # 1. Lấy tất cả luống thuộc user
+        beds = list(beds_col.find({"user_id": ObjectId(user_id)}))
+        bed_ids = [b["_id"] for b in beds]
+
+        if not bed_ids:
+            return json_utf8({"message": "User chưa có luống"}, 404)
+
+        # 2. Lấy tất cả lô thuộc các luống này
+        plots = list(plots_col.find({"bed_id": {"$in": bed_ids}}))
+
+        if not plots:
+            return json_utf8({"message": "User chưa có lô nào"}, 404)
+
         result = []
 
+        # 3. Lấy bản ghi xuất mới nhất theo từng lô
         for plot in plots:
-            # tìm bản ghi xuất (nếu không có thì bỏ qua)
             export = harvest_exports.find_one(
-                {"plot_id": plot["_id"]}, sort=[("export_date", -1)]
+                {"plot_id": plot["_id"]},
+                sort=[("export_date", -1)]
             )
+
             if not export:
-                continue  # bỏ qua lô chưa xuất
+                continue  # lô chưa xuất thì bỏ qua
 
             result.append({
                 "plot_name": plot["name"],
+                "bed_id": str(plot["bed_id"]),
                 "date_planted": plot.get("date_planted"),
                 "export_date": export["export_date"].strftime("%d/%m/%Y"),
                 "yield_ratio": export.get("yield_ratio"),
@@ -565,6 +820,7 @@ def get_user_exported_plots(user_id):
 
     except Exception as e:
         return json_utf8({"error": str(e)}, 500)
+
 
 # ================== NOTIFICATIONS (CHUẨN HÓA) ==================
 import threading
