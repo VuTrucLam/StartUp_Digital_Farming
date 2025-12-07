@@ -935,8 +935,181 @@ def profile(user_id):
         })
     except Exception as e:
         return json_utf8({"error": str(e)}, 500)
+    
 
 
+# ================== FORUM ROUTES ==================
+db = client["testdb"]
+posts_col = db["forum_posts"]
+
+@app.route("/forum/posts", methods=["GET"])
+def forum_get_posts():
+    try:
+        limit = int(request.args.get("limit", 50))
+        skip = int(request.args.get("skip", 0))
+        docs = list(posts_col.find().sort("created_at", -1).skip(skip).limit(limit))
+        for d in docs:
+            d["_id"] = str(d["_id"])
+            d["comments"] = d.get("comments", [])
+            # If image/video is stored as relative path, normalize to full URL for client convenience
+            if d.get("image") and d["image"].startswith("/uploads/"):
+                d["image"] = request.host_url.rstrip("/") + d["image"]
+            if d.get("video") and d["video"].startswith("/uploads/"):
+                d["video"] = request.host_url.rstrip("/") + d["video"]
+        return json_utf8({"posts": docs}, 200)
+    except Exception as e:
+        print("Forum GET posts error:", e)
+        return json_utf8({"error": str(e)}, 500)
+
+# ------------------------ GET /forum/post/<id> ------------------------
+@app.route("/forum/post/<post_id>", methods=["GET"])
+def forum_get_post(post_id):
+    try:
+        if not ObjectId.is_valid(post_id):
+            return json_utf8({"error": "Invalid post_id"}, 400)
+        post = posts_col.find_one({"_id": ObjectId(post_id)})
+        if not post:
+            return json_utf8({"error": "Post not found"}, 404)
+        post["_id"] = str(post["_id"])
+        post["comments"] = post.get("comments", [])
+        if post.get("image") and post["image"].startswith("/uploads/"):
+            post["image"] = request.host_url.rstrip("/") + post["image"]
+        if post.get("video") and post["video"].startswith("/uploads/"):
+            post["video"] = request.host_url.rstrip("/") + post["video"]
+        return json_utf8({"post": post}, 200)
+    except Exception as e:
+        print("Forum GET post error:", e)
+        return json_utf8({"error": str(e)}, 500)
+
+# ------------------------ POST /forum/upload ------------------------
+@app.route("/forum/upload", methods=["POST", "OPTIONS"])
+def forum_upload():
+    if request.method == "OPTIONS":
+        return '', 200
+    try:
+        # ensure folder exists
+        if not os.path.exists(UPLOAD_FOLDER):
+            os.makedirs(UPLOAD_FOLDER)
+
+        file = (
+            request.files.get("file")
+            or request.files.get("image")
+            or request.files.get("video")
+            or request.files.get("media")
+        )
+        if not file or (not getattr(file, "filename", None)) or file.filename.strip() == "":
+            return json_utf8({"error": "Missing file or empty filename"}, 400)
+
+        filename = secure_filename(file.filename)
+        if "." not in filename:
+            return json_utf8({"error": "Invalid filename (no extension)"}, 400)
+
+        ext = filename.rsplit(".", 1)[-1].lower()
+        if ext not in ALLOWED_IMAGE_EXT.union(ALLOWED_VIDEO_EXT):
+            return json_utf8({"error": "File type not allowed"}, 400)
+
+        save_name = f"{datetime.utcnow().strftime('%Y%m%d%H%M%S%f')}_{filename}"
+        save_path = os.path.join(UPLOAD_FOLDER, save_name)
+        file.save(save_path)
+
+        # Construct a full URL so client can directly use Image.network(...)
+        file_url = request.host_url.rstrip("/") + f"/uploads/forum/{save_name}"
+
+        return json_utf8({"message": "Upload success", "path": file_url, "url": file_url}, 201)
+    except Exception as e:
+        print("Forum upload error:", e)
+        return json_utf8({"error": str(e)}, 500)
+
+# ------------------------ POST /forum/create ------------------------
+@app.route("/forum/create", methods=["POST", "OPTIONS"])
+def forum_create_post():
+    if request.method == "OPTIONS":
+        return '', 200
+    try:
+        data = request.get_json(silent=True) or {}
+        if not data.get("content"):
+            return json_utf8({"error": "Missing content"}, 400)
+
+        # If client sent relative path, keep it; here we accept full URL as well
+        image_field = data.get("image") or None
+        video_field = data.get("video") or None
+
+        post = {
+            "user_name": data.get("user_name", "Người dùng"),
+            "user_avatar": data.get("user_avatar"),
+            "content": data.get("content", ""),
+            "image": image_field,
+            "video": video_field,
+            "category": data.get("category"),
+            "created_at": datetime.utcnow(),
+            "likes": 0,
+            "liked_by": [],
+            "comments": []
+        }
+        res = posts_col.insert_one(post)
+        return json_utf8({"message": "Post created", "post_id": str(res.inserted_id)}, 201)
+    except Exception as e:
+        print("Forum create post error:", e)
+        return json_utf8({"error": str(e)}, 500)
+
+# ------------------------ POST /forum/comment ------------------------
+@app.route("/forum/comment", methods=["POST", "OPTIONS"])
+def forum_comment():
+    if request.method == "OPTIONS":
+        return '', 200
+    try:
+        data = request.get_json(silent=True) or {}
+        post_id = data.get("post_id")
+        text = data.get("text")
+        if not post_id or not text:
+            return json_utf8({"error": "Missing post_id or text"}, 400)
+        if not ObjectId.is_valid(post_id):
+            return json_utf8({"error": "Invalid post_id"}, 400)
+        comment = {
+            "_id": ObjectId(),
+            "user_name": data.get("user_name", "Người dùng"),
+            "user_avatar": data.get("user_avatar"),
+            "text": text,
+            "created_at": datetime.utcnow()
+        }
+        res = posts_col.update_one({"_id": ObjectId(post_id)}, {"$push": {"comments": comment}})
+        if res.matched_count == 0:
+            return json_utf8({"error": "Post not found"}, 404)
+        comment["_id"] = str(comment["_id"])
+        return json_utf8({"message": "Comment added", "comment": comment}, 201)
+    except Exception as e:
+        print("Forum comment error:", e)
+        return json_utf8({"error": str(e)}, 500)
+
+# ------------------------ POST /forum/like ------------------------
+@app.route("/forum/like", methods=["POST", "OPTIONS"])
+def forum_like():
+    if request.method == "OPTIONS":
+        return '', 200
+    try:
+        data = request.get_json(silent=True) or {}
+        post_id = data.get("post_id")
+        user_id = data.get("user_id")
+        if not post_id:
+            return json_utf8({"error": "Missing post_id"}, 400)
+        if not ObjectId.is_valid(post_id):
+            return json_utf8({"error": "Invalid post_id"}, 400)
+        post = posts_col.find_one({"_id": ObjectId(post_id)})
+        if not post:
+            return json_utf8({"error": "Post not found"}, 404)
+        liked_by = post.get("liked_by", [])
+        if user_id and user_id in liked_by:
+            posts_col.update_one({"_id": ObjectId(post_id)}, {"$pull": {"liked_by": user_id}, "$inc": {"likes": -1}})
+            return json_utf8({"message": "Unliked"}, 200)
+        else:
+            update = {"$inc": {"likes": 1}}
+            if user_id:
+                update["$push"] = {"liked_by": user_id}
+            posts_col.update_one({"_id": ObjectId(post_id)}, update)
+            return json_utf8({"message": "Liked"}, 200)
+    except Exception as e:
+        print("Forum like error:", e)
+        return json_utf8({"error": str(e)}, 500)
 # ================== MAIN ==================
 if __name__ == "__main__":
     t = threading.Thread(target=_background_notifications_task, daemon=True)
