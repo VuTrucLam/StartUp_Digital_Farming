@@ -14,6 +14,8 @@ from llm import generate_answer, MAX_TOKENS, tokenizer
 from bson.objectid import ObjectId
 from datetime import datetime, timedelta
 from dateutil.relativedelta import relativedelta
+import os
+from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
 CORS(app, resources={r"/*": {"origins": "*"}})
@@ -982,6 +984,9 @@ def forum_get_post(post_id):
         return json_utf8({"error": str(e)}, 500)
 
 # ------------------------ POST /forum/upload ------------------------
+UPLOAD_FOLDER = "uploads/forum"
+ALLOWED_IMAGE_EXT = {"png", "jpg", "jpeg"}
+ALLOWED_VIDEO_EXT = {"mp4", "mov"}
 @app.route("/forum/upload", methods=["POST", "OPTIONS"])
 def forum_upload():
     if request.method == "OPTIONS":
