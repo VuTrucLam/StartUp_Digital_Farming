@@ -9,7 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app_nn/models/bed_model.dart';
 import 'package:app_nn/models/plot_model.dart';
 
-import 'forum_page.dart'; // Đảm bảo bạn đã có file này
+import 'package:app_nn/screens/forum_page.dart';
+
 
 // Các trang tạm (bạn sẽ thay bằng trang thật sau)
 class MarketPage extends StatelessWidget {
@@ -76,7 +77,7 @@ class _LoPageState extends State<LoPage> {
       const _LuongTab(), // Tab 0
       const PlantMarketPage(key: PageStorageKey('market')), // Tab 1
       const ChatAIPage(key: PageStorageKey('chat_ai')), // Tab 2
-      const ForumPage(key: PageStorageKey('forum')), // Tab 3 - Diễn đàn
+      ForumPage(key: PageStorageKey('forum')), // Tab 3 - Diễn đàn
       const AccountPage(key: PageStorageKey('account')), // Tab 4
     ];
   }

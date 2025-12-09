@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
+
 
 
 class ApiService {
@@ -9,153 +11,134 @@ class ApiService {
   static const String _port = '5000';
   final String baseUrl = 'http://$_ip:$_port';
 
-// ---------------- GET POSTS ----------------
-Future<List<Map<String, dynamic>>> getPosts() async {
-  try {
-    final response = await http.get(Uri.parse('$baseUrl/forum/posts'));
-    final decoded = utf8.decode(response.bodyBytes);
-    final data = jsonDecode(decoded);
+ // Lấy danh sách bài viết
+Future<List<dynamic>> getForumPosts() async {
+  final url = Uri.parse("$baseUrl/forum/posts");
 
-    if (response.statusCode == 200) {
-      return List<Map<String, dynamic>>.from(data['posts'] ?? []);
+  try {
+    final res = await http.get(url, headers: {
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+    });
+
+    if (res.statusCode == 200) {
+      final data = json.decode(res.body);
+      return (data is List) ? data : [];
     }
-    throw Exception('Lỗi getPosts: ${response.statusCode} - ${data['error'] ?? decoded}');
   } catch (e) {
-    throw Exception('Lỗi getPosts: $e');
+    print("❌ EXCEPTION GET POSTS: $e");
   }
+  return [];
 }
 
-// ------------- UPLOAD MEDIA CHO WEB (BYTES) ------------
-Future<String> uploadMediaBytes(Uint8List bytes, String fileName) async {
-  try {
-    var uri = Uri.parse('$baseUrl/forum/upload');
-    var request = http.MultipartRequest("POST", uri);
 
-    // Sử dụng field "file" để chắc chắn backend nhận
-    request.files.add(
-      http.MultipartFile.fromBytes(
-        "file", // đổi từ "media" sang "file" nếu backend dùng "file"
-        bytes,
-        filename: fileName,
-      ),
-    );
 
-    var res = await request.send();
-    var resp = await http.Response.fromStream(res);
-
-    final decoded = utf8.decode(resp.bodyBytes);
-    final data = jsonDecode(decoded);
-
-    if (resp.statusCode >= 200 && resp.statusCode < 300) {
-      // server trả về "path" là URL đầy đủ (http://127.0.0.1:5000/uploads/forum/...)
-      return data["path"];
-    }
-
-    throw Exception("Lỗi uploadMediaBytes: $decoded");
-  } catch (e) {
-    throw Exception("Lỗi uploadMediaBytes: $e");
-  }
-}
-
-// ----------------- CREATE POST ----------------
-Future<Map<String, dynamic>> createPost({
+// Tạo bài viết (không ảnh)
+Future<bool> createForumPost({
   required String userId,
+  required String userName,
+  String userAvatar = "",
   required String content,
-  String? imageUrl,
-  String? videoUrl,
+  String? image,
+  String? video,
   String? category,
 }) async {
-  try {
-    final response = await http.post(
-      Uri.parse('$baseUrl/forum/create'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        "user_id": userId,
-        "content": content,
-        "image": imageUrl ?? '',
-        "video": videoUrl ?? '',
-        "category": category ?? '',
-      }),
-    );
+  final url = Uri.parse("$baseUrl/forum/create");
 
-    final decoded = utf8.decode(response.bodyBytes);
-    final data = jsonDecode(decoded);
+  final res = await http.post(
+    url,
+    headers: {"Content-Type": "application/json"},
+    body: json.encode({
+      "user_id": userId,
+      "user_name": userName,
+      "user_avatar": userAvatar,
+      "content": content,
+      "image": image,
+      "video": video,
+      "category": category,
+      "comments": [],
 
-    if (response.statusCode == 200 || (response.statusCode >= 200 && response.statusCode < 300)) return data;
+    }),
+  );
 
-    throw Exception('Lỗi createPost: ${response.statusCode} - ${data['error'] ?? decoded}');
-  } catch (e) {
-    throw Exception('Lỗi createPost: $e');
-  }
+  return res.statusCode == 201;
 }
 
-// ------------------- LIKE -------------------
-Future<void> toggleLike(String postId, String userId) async {
-  try {
-    final response = await http.post(
-      Uri.parse('$baseUrl/forum/like'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        "post_id": postId,
-        "user_id": userId,
-      }),
-    );
 
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      final decoded = utf8.decode(response.bodyBytes);
-      final data = jsonDecode(decoded);
-      throw Exception('Lỗi toggleLike: ${response.statusCode} - ${data['error'] ?? decoded}');
-    }
-  } catch (e) {
-    throw Exception('Lỗi toggleLike: $e');
+
+// ⭐ SỬA CHUẨN — KHÔNG NỐI $baseUrl TRONG HÀM NÀY
+Future<String?> uploadFile(PlatformFile file) async {
+  final url = Uri.parse("$baseUrl/forum/upload");
+
+  var request = http.MultipartRequest("POST", url);
+  request.files.add(
+    http.MultipartFile.fromBytes("file", file.bytes!, filename: file.name),
+  );
+
+  final res = await request.send();
+  final body = await res.stream.bytesToString();
+
+  if (res.statusCode == 200) {
+    // Backend trả: "/uploads/xxxx.jpg"
+    return json.decode(body)["url"];
   }
+  return null;
 }
 
-// ---------------- ADD COMMENT ----------------
-Future<Map<String, dynamic>> addComment(
-  String postId,
-  String userId,
-  String text,
-) async {
-  try {
-    final response = await http.post(
-      Uri.parse('$baseUrl/forum/comment'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        "post_id": postId,
-        "user_id": userId,
-        "text": text,
-      }),
-    );
 
-    final decoded = utf8.decode(response.bodyBytes);
-    final data = jsonDecode(decoded);
 
-    if (response.statusCode == 200 || (response.statusCode >= 200 && response.statusCode < 300)) return data;
+// Tạo post với ảnh/video
+Future<bool> createMediaPost({
+  required String userId,
+  required String userName,
+  String userAvatar = "",
+  String content = "",
+  String? image,
+  String? video,
+  String? category,
+}) async {
+  final url = Uri.parse("$baseUrl/forum/create_media");
 
-    throw Exception('Lỗi addComment: ${response.statusCode} - ${data['error'] ?? decoded}');
-  } catch (e) {
-    throw Exception('Lỗi addComment: $e');
-  }
+  final res = await http.post(
+    url,
+    headers: {"Content-Type": "application/json"},
+    body: json.encode({
+      "user_id": userId,
+      "user_name": userName,
+      "user_avatar": userAvatar,
+      "content": content,
+      "image": image,   // <- gửi đúng
+      "video": video,
+      "comments": [],
+      "category": category,
+    }),
+  );
+
+  return res.statusCode == 201;
 }
 
-// ---------------- GET ONE POST ----------------
-Future<Map<String, dynamic>> getPost(String postId) async {
-  try {
-    final response = await http.get(Uri.parse('$baseUrl/forum/post/$postId'));
-
-    final decoded = utf8.decode(response.bodyBytes);
-    final data = jsonDecode(decoded);
-
-    if (response.statusCode == 200) {
-      return Map<String, dynamic>.from(data['post']);
-    }
-
-    throw Exception('Lỗi getPost: ${response.statusCode} - ${data['error'] ?? decoded}');
-  } catch (e) {
-    throw Exception('Lỗi getPost: $e');
-  }
+// Thêm comment
+Future<bool> addComment(String postId, String userId, String content) async {
+  final url = Uri.parse("$baseUrl/forum/comment/$postId");
+  final res = await http.post(
+    url,
+    headers: {"Content-Type": "application/json"},
+    body: jsonEncode({"user_id": userId, "content": content}),
+  );
+  return res.statusCode == 200;
 }
+
+// Lấy comment
+Future<List<dynamic>> getComments(String postId) async {
+  final url = Uri.parse("$baseUrl/forum/comments/$postId");
+  final res = await http.get(url, headers: {"Accept": "application/json"});
+  if (res.statusCode == 200) return jsonDecode(res.body);
+  return [];
+}
+
+
+
+
   /// API Hello
   Future<String> getHello() async {
     final response = await http.get(Uri.parse('$baseUrl/hello'));
